@@ -67,6 +67,6 @@ theorem average_mark_is_broken :
 
 /-- Wash trading alone never pays: the team's whole share is less than the fee it paid. -/
 theorem wash_costs_more_than_it_earns (volume : Nat) (h : 0 < volume) :
-    volume * 80 < volume * 125 := by omega
+    volume * 100 < volume * 150 := by omega
 
 end Launchpad

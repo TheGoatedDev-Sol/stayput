@@ -7,7 +7,7 @@ To settle before writing the Solana program.
 | Starting wallet cap | 2 SOL, then 2% of supply. Not tested, and its dollar value moves with SOL |
 | Map provider after launch | Bubblemaps or InsightX. Terms and cost not checked yet |
 | Linked-wallet check during the window | Flag wallets funded by the same source. Ask both providers if they can map a list of buyers |
-| Total fee | 1.25%. At that level most teams would earn more on pump.fun. 1.50% with 1.00% to the team is the main alternative. See [Economics](economics.md#compared-with-pumpfun) |
+| Fee split on our own pool | Not decided. Meteora's 0.30% would be freed up, for a lower fee or for something else |
 | How new versions are introduced | Published publicly at least 7 days before new coins can use them |
 
 ## Next steps

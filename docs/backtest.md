@@ -25,7 +25,7 @@ high-volume coins count more.
 
 With the base rule and with the current design, 60 of the 61 coins that held up paid the team more than a flat 0.30%
 creator fee. Pump.fun's creator fee is higher than that at many sizes. Against its real rates, the team earns more
-here on 25 of 61. See [Economics](economics.md#compared-with-pumpfun).
+here on 53 of 61. See [Economics](economics.md#compared-with-pumpfun).
 
 **7 versus 14 days is not settled by this data.** The gap is within the range chance could produce.
 Seven days was chosen because teams are paid sooner. It halves the held pot.
@@ -42,7 +42,7 @@ That shows the rest were inactive, not that each was a scam.
 - **Surviving group:** 73 coins, 20 to 170 days old, found by keyword search on DexScreener with at
   least $10,000 in liquidity. 61 held up and 12 crashed.
 - **Crash:** a fall of at least 80% within 24 hours that did not get back to half in the next week.
-- **Replay:** 0.80% of volume, half checked after 1 day and half after the hold. The mark is the
+- **Replay:** the team's fee, half checked after 1 day and half after the hold. The mark is the
   volume-weighted average price for the day.
 
 ## Limits

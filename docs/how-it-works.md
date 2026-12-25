@@ -100,7 +100,7 @@ On the shortest terms, a team is fully unlocked on day 80 at the earliest.
 
 ## 3. Trading fee
 
-Coins trade in a permanently locked [Meteora pool](pool.md). Every trade in that pool pays 1.25%, split as shown
+Coins trade in a permanently locked [Meteora pool](pool.md). Every trade in that pool pays 1.50%, split as shown
 in the [README](../README.md). Meteora's cut comes off first. Rounding remainders stay in the
 team's part, so no money goes missing.
 

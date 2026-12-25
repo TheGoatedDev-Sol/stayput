@@ -29,7 +29,7 @@ def load(meta,pr):
 def sim(t,k=.5,n=5,hold=14,split=.5,mark="vw",mode="mark",first=1):
     a=b=0
     for d in range(t["ND"]-18):
-        f=t["V"][d]*.008
+        f=t["V"][d]*.01
         for part,s in((1-split if hold else 1,first),(split if hold else 0,hold)):
             if not part: continue
             ok=any((t["tw"][q]>=t["tw"][q-1]) if mode=="yday" else t["tw"][q]>=k*t[mark][d] for q in range(d+s,min(d+s+n,t["ND"])))

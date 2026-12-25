@@ -20,5 +20,5 @@ for nm,T in(("held-up",O),("crashed",C)):
     d=sorted(pooled(S,hold=7)-pooled(S,hold=14) for S in([rg.choice(T) for _ in T] for _ in range(1000)));print(nm,"7d minus 14d, 95% range",f"{d[25]:+.0%} to {d[974]:+.0%}")
     for h in(7,14):
         d=sorted(pooled(S,hold=h) for S in([rg.choice(T) for _ in T] for _ in range(1000)));print("  hold",h,f"{d[25]:.0%} to {d[974]:.0%}")
-z=[sim(t,hold=7) for t in O];print("held-up teams earning less than 0.30% creator fee at 7d:",sum((x+y)*.375>x for x,y in z),"of",len(z))
-z=[sim(t,hold=7) for t in C];print("crashed: same",sum((x+y)*.375>x for x,y in z),"of",len(z))
+z=[sim(t,hold=7) for t in O];print("held-up teams earning less than 0.30% creator fee at 7d:",sum((x+y)*.3>x for x,y in z),"of",len(z))
+z=[sim(t,hold=7) for t in C];print("crashed: same",sum((x+y)*.3>x for x,y in z),"of",len(z))

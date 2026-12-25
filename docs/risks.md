@@ -16,7 +16,7 @@
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
 | Buying a dying coin for the payout | Payout weight includes time held | Early buyers of a dead coin may still gain |
 | Fake or AI-written updates | Updates never release money | None that matters |
-| Wash trading to inflate fees | Every trade costs 1.25% | The team can get part of its own fees back |
+| Wash trading to inflate fees | Every trade costs 1.50% | The team can get part of its own fees back |
 
 Two of these gaps, the hidden bag and the propped-up price, are proven in [`proofs/Launchpad/Limits.lean`](../proofs/Launchpad/Limits.lean).
 

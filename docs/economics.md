@@ -6,13 +6,13 @@ These are worked examples, not forecasts.
 
 | | Per day |
 |---|---|
-| Total fee (1.25%) | $2,500 |
-| Team, checked after 24 hours | $800 |
-| Team, checked after 7 days | $800 |
+| Total fee (1.50%) | $3,000 |
+| Team, checked after 24 hours | $1,000 |
+| Team, checked after 7 days | $1,000 |
 | Platform | $400 |
-| Meteora | $500 |
+| Meteora | $600 |
 
-- **Always at stake:** about $5,600 in held fees once the coin has traded for a week.
+- **Always at stake:** about $7,000 in held fees once the coin has traded for a week.
 
 ## Compared with pump.fun
 
@@ -28,15 +28,16 @@ Pump.fun's [fees](https://pump.fun/docs/fees) as of 7 December 2026, for coins p
 
 The table leaves out some steps. Pump.fun also adds 0.45% to trades made in its own app.
 
-Pump.fun pays creators straight away and keeps paying if the coin collapses. Stay Put's 0.80% can be lost.
+Pump.fun pays creators straight away and keeps paying if the coin collapses. Stay Put's 1.00% is a
+higher rate at every size, but it can be lost.
 
 We compared the two on the 61 backtest coins that held up, counting only team fees our rules would pay out:
 
 | Team fee | Coins where the team earns more here |
 |---|---|
-| **0.80% (current)** | **25 of 61** |
+| 0.80% | 25 of 61 |
 | 0.90% | 34 of 61 |
-| 1.00% | 53 of 61 |
+| **1.00% (current)** | **53 of 61** |
 | 1.10% | 54 of 61 |
 | 1.20% | 58 of 61 |
 
@@ -44,12 +45,13 @@ This assumes the same trading volume on both. Run it with [`research/creator_fee
 
 ## Why a team would launch here
 
-- It can earn more than on pump.fun while the coin is very small, or once it is large. In between, pump.fun
-  currently pays creators more.
+- If the coin holds up, it usually earns more per trade than on pump.fun.
 - It can show buyers that its bag and its fees are locked.
 - It can own up to 20% of supply openly, or none, with the same fee share either way.
 
 The trade-off: no cash from the opening, slower fees, and none of the locked fees if the coin collapses.
+Traders also pay more here than on pump.fun once a coin is large. That gives people a reason to open a cheaper
+pool for the same coin, and trades there skip our fees.
 
 ## Why someone would buy here
 

@@ -1,15 +1,15 @@
 /-! # Fee split
 Whole lamports, rounding down, as an on-chain program would do it.
-Total fee 1.25% of volume on a Meteora pool: 0.25% Meteora, 0.20% platform, 0.80% team.
+Total fee 1.50% of volume on a Meteora pool: 0.30% Meteora, 0.20% platform, 1.00% team.
 Meteora takes its cut first. Stay Put splits whatever it receives, so the result does not depend
 on how Meteora rounds. The team's share is the same however much supply it buys. -/
 namespace Launchpad
 
-def fee (volume : Nat) : Nat := volume * 125 / 10000
+def fee (volume : Nat) : Nat := volume * 150 / 10000
 def meteoraCut (f : Nat) : Nat := f * 20 / 100
 def received (f : Nat) : Nat := f - meteoraCut f
-/-- `r` is what Stay Put receives after Meteora's cut. -/
-def platformCut (r : Nat) : Nat := r * 20 / 100
+/-- `r` is what Stay Put receives after Meteora's cut: 1.20% of volume, of which 0.20% is one sixth. -/
+def platformCut (r : Nat) : Nat := r / 6
 /-- The team part takes the remainder, so rounding never loses money. -/
 def teamPart (r : Nat) : Nat := r - platformCut r
 def dailyHalf (r : Nat) : Nat := teamPart r / 2
@@ -30,8 +30,8 @@ theorem fee_conserved (f : Nat) :
 /-- The fee never exceeds the trade. -/
 theorem fee_le_volume (v : Nat) : fee v ≤ v := by unfold fee; omega
 
-/-- The team always gets at least 80% of what Stay Put receives. -/
-theorem team_gets_at_least_80_percent (r : Nat) : 80 * r ≤ 100 * teamPart r := by
+/-- The team always gets at least five sixths of what Stay Put receives. -/
+theorem team_gets_at_least_five_sixths (r : Nat) : 5 * r ≤ 6 * teamPart r := by
   unfold teamPart platformCut; omega
 
 end Launchpad

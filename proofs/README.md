@@ -10,9 +10,9 @@ lake build
 
 | Rule | File | Main theorems |
 |---|---|---|
-| Every lamport of the 1.25% fee is accounted for | `Fees.lean` | `fee_conserved` |
+| Every lamport of the 1.50% fee is accounted for | `Fees.lean` | `fee_conserved` |
 | Everything received after Meteora's cut is accounted for, however Meteora rounds | `Fees.lean` | `received_conserved` |
-| The team always gets at least 80% of what is received | `Fees.lean` | `team_gets_at_least_80_percent` |
+| The team always gets at least five sixths of what is received | `Fees.lean` | `team_gets_at_least_five_sixths` |
 | The vault always balances, and money can't get stuck | `Vault.lean` | `vault_solvent`, `always_settles` |
 | A crash that lasts through the checks pays holders | `Vault.lean` | `lasting_crash_pays_holders` |
 | A healthy coin pays the team at its first check; after strikes, three good days in a row do | `Vault.lean` | `healthy_coin_pays_first_check`, `three_good_days_pay_team` |

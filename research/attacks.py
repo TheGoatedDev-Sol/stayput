@@ -1,6 +1,6 @@
 """Attacks on the price check, using a constant-product pool. Dollar figures are illustrative."""
 from math import sqrt
-FEE=.0125; TEAM=.008
+FEE=.015; TEAM=.01
 S0,L0=50_000.,500e6           # opening SOL (in $) and tokens in the pool; the other 500M are held
 OPEN=S0/L0; K=S0*L0
 sol=lambda p:sqrt(K*p); tok=lambda p:sqrt(K/p)
@@ -33,18 +33,18 @@ if __name__=="__main__":
     for m in(5,30,60,180,719,720):
         k=spike(.1,m,"mean"); c=sqrt(k/.1)-1; md=spike(.1,m,"median")
         print(f"   {m:>4} min: mean rule peak {k:7.1f}x mark, capital {c:5.1f}x pool, fees {2*FEE*c:5.1%} of pool | median rule {'passes' if md else 'cannot pass at any price'}")
-    print("3. Holding the price at the line for as long as the rule needs (coin peaked at 4x opening, all $5,600 of held fees at stake)")
+    print("3. Holding the price at the line for as long as the rule needs (coin peaked at 4x opening, all $7,000 of held fees at stake)")
     for q in(.4,.25,.1):
         for s in(0,.01,.02,.03,.05):
-            c,n=hold(q,4,s); print(f"   price at {q:.0%} of mark, {s:.0%} of supply sells into it: capital ${c:>8,.0f}, net cost ${n:>7,.0f}  {'pays' if n<5600 else 'loses'}")
+            c,n=hold(q,4,s); print(f"   price at {q:.0%} of mark, {s:.0%} of supply sells into it: capital ${c:>8,.0f}, net cost ${n:>7,.0f}  {'pays' if n<7000 else 'loses'}")
     print("4. Lowest possible price: every handed-out token sold back ->",f"{(L0/(2*L0))**2:.0%} of the opening price")
     print("5. On a pool with no trade hook: a recorder reads the price every minute, counts the lower of the last two")
     print("   readings, and credits at most 2 minutes per reading. Cost of faking 12 hours with spike-and-record")
-    print("   transactions, assuming no honest recorder is running at all ($5,600 at stake):")
+    print("   transactions, assuming no honest recorder is running at all ($7,000 at stake):")
     n=12*60//2
     for q in(.1,.25,.4,.45,.49):
         p0=q*4*OPEN; line=2*OPEN; cap=sol(line)-sol(p0); c=2*FEE*cap*n
-        print(f"   price at {q:.0%} of mark: ${2*FEE*cap:>5,.0f} per spike, ${c:>8,.0f} for the day  {'pays' if c<5600 else 'loses'} | simply holding the price costs ${2*FEE*cap:,.0f}")
+        print(f"   price at {q:.0%} of mark: ${2*FEE*cap:>5,.0f} per spike, ${c:>8,.0f} for the day  {'pays' if c<7000 else 'loses'} | simply holding the price costs ${2*FEE*cap:,.0f}")
     print("   Cost of failing a healthy coin by dipping it at every reading, per day:")
     for q in(.55,.75,1):
         p0=q*4*OPEN; line=2*OPEN; c=2*FEE*(sol(p0)-sol(line))*n

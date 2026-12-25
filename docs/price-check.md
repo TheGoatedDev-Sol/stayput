@@ -42,7 +42,7 @@ line, holders are paid on the fifth check.
 | **Pump just before the check** | There is no snapshot moment. Only time spent above the line counts |
 | **Many short spikes** | Each adds only its own seconds. How high they go is irrelevant |
 | **Wash trading to lower the average price** | There is no average. Each fee is judged on its own price |
-| **Wash trading to earn fees** | Costs 1.25% and returns at most 0.80% |
+| **Wash trading to earn fees** | Costs 1.50% and returns at most 1.00% |
 | **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share |
 | **Trading at a fake price in another pool** | Only the coin's own pool counts, and its liquidity is locked |
 | **Moving liquidity to make the price easy to push** | Our liquidity is locked. On Meteora, outsiders can still add and remove their own |
@@ -57,12 +57,12 @@ line, holders are paid on the fifth check.
 **Holding the price up for days.** After a crash, a team could buy the price back above the line and keep it
 there. It works if few people sell into it.
 
-Example: a coin that opened with $50,000 in the pool peaked at 4 times its opening price, with $5,600 of held fees:
+Example: a coin that opened with $50,000 in the pool peaked at 4 times its opening price, with $7,000 of held fees:
 
 | Price now, against the mark | Money needed | Cost if nobody sells | Stops paying when about |
 |---|---|---|---|
-| 25% | $21,000 | $520 | 5% of supply is sold into it |
-| 10% | $40,000 | $980 | 3% of supply is sold into it |
+| 25% | $21,000 | $620 | 5.6% of supply is sold into it |
+| 10% | $40,000 | $1,170 | 3.5% of supply is sold into it |
 
 This is why a strike means three good days in a row. The team has to offer everyone a better exit price for
 most of three days. The site should alert holders whenever a crashed coin climbs back to its line. The
@@ -74,9 +74,10 @@ defence depends on holders reacting, so it is a deterrent, not a guarantee.
 
 ## A problem this fixed
 
-The earlier rule compared the price with that day's average. After a fall to between about 27% and 50%, a team
+The earlier rule compared the price with that day's average. After a fall to between 25% and 50%, a team
 could trade with itself at the low price, drag the average down, and release fees earned before the crash.
-On $100,000 of real volume and a fall to 40%, about $50,000 of wash trading returned about $575 in profit.
+On $100,000 of real volume and a fall to 40%, about $50,000 of wash trading would return about $750 in profit at
+today's fee.
 
 ## A built-in floor
 

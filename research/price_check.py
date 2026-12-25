@@ -31,8 +31,8 @@ def sim(x,day,mark,comeback,hold=7):
             for st_ in(1,hold):
                 r=bucket(D[d+st_:],m,comeback)
                 if r is None: continue
-                if r:a+=f*.004
-                else:b+=f*.004
+                if r:a+=f*.005
+                else:b+=f*.005
     return a,b
 if __name__=="__main__":
     R,_=load("random_coins.jsonl","prices_random.json");A,_=load("surviving_coins.jsonl","prices_surviving.json")
@@ -47,4 +47,4 @@ if __name__=="__main__":
                     z=[sim(t,day,mark,cb) for t in g];o.append(sum(x for x,_ in z)/sum(map(sum,z)))
                 print(f"{day:10}{mark:14}{cb:<26}"+"".join(f"{x:>14.0%}" for x in o))
     held=G[0][1];z=[sim(t,"median","per fee",3) for t in held]
-    print("chosen design: held-up teams earning less than a 0.30% creator fee:",sum((a+b)*.375>a for a,b in z),"of",len(z))
+    print("chosen design: held-up teams earning less than a 0.30% creator fee:",sum((a+b)*.3>a for a,b in z),"of",len(z))

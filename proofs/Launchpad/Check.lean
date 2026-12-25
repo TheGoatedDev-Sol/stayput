@@ -10,7 +10,7 @@ import Launchpad.Limits
 open Launchpad
 #print axioms fee_conserved
 #print axioms received_conserved
-#print axioms team_gets_at_least_80_percent
+#print axioms team_gets_at_least_five_sixths
 #print axioms vault_solvent
 #print axioms always_settles
 #print axioms lasting_crash_pays_holders

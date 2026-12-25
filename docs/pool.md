@@ -12,7 +12,7 @@ trades in. So the choice of pool decides both where people can trade and which r
 | **Tradeable in Jupiter** | Straight away | Only after an audit, an SDK and proof that people use it. No published timeline |
 | **Permanently locked liquidity that still earns fees** | Yes | Yes |
 | **Fees paid in SOL** | Yes | Yes |
-| **1.25% fee** | Yes, but Meteora keeps 20% of it | Yes, all of it ours to split |
+| **1.50% fee** | Yes, but Meteora keeps 20% of it | Yes, all of it ours to split |
 | **Code runs on every trade** | No | Yes |
 | **Can block outside liquidity** | No way found | Yes |
 | **Rules can never change** | No. Meteora can upgrade the program, change pool fees and disable pools | Yes |
@@ -32,17 +32,17 @@ coins created on it, so a later version can use our own pool without touching ea
 **The promise.** Stay Put's own rules would still be locked. The pool underneath would belong to Meteora, which could
 change it. We must say so plainly and not claim that nothing can ever change.
 
-**The fee split.** Meteora's 20% comes off the top. Keeping the total at 1.25%:
+**The fee split.** Meteora takes 20% of whatever the pool charges:
 
-| Goes to | On our own pool | On Meteora |
-|---|---|---|
-| Team, held back as usual | 0.80% | 0.80% |
-| Platform | 0.25% | 0.20% |
-| Liquidity | 0.20% | 0 |
-| Meteora | 0 | 0.25% |
+| Goes to | Share of volume |
+|---|---|
+| Team, held back as usual | 1.00% |
+| Platform | 0.20% |
+| Meteora | 0.30% |
+| **Total** | **1.50%** |
 
-Dropping the liquidity share is the smallest loss, because all the opening SOL is already locked in the pool.
-The proofs use the Meteora column.
+None of it is added to the pool's liquidity, because all the opening SOL is already locked there. The split for our
+own pool isn't decided.
 
 **The price check.** Without code on every trade, a small program reads the pool once a minute:
 
