@@ -54,3 +54,7 @@ still profit from dumping, and payouts soften a loss rather than cover it. See [
 ## Contributing
 
 Ideas, attacks and pull requests are welcome. See [Contributing](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

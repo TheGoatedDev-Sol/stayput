@@ -18,3 +18,5 @@ Stay Put is at the design stage, so finding a flaw in the rules is as useful as 
 - If a rule changes, update the docs and proofs in the same pull request.
 
 There is no token, sale or live program. Anyone claiming otherwise is not part of this project.
+
+By contributing, you agree that your work is released under the [MIT License](LICENSE).
