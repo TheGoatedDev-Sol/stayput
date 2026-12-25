@@ -8,6 +8,7 @@
 | Team dumps a hidden bag right at launch | All opening SOL is in the pool, so this always loses money | None, unless later buyers push the price up first |
 | Someone creates the coin's pool first to block a launch | The coin doesn't exist until the transaction that creates its pool | None known |
 | Trading before the pool opens | The coin's own pool stays closed for 10 minutes after launch | Anyone who already has coins can open another pool or sell privately |
+| Meteora stops new pools from being created | Full refunds open 3 days after the window closes | Buyers' SOL is tied up until then |
 | Small launches with few buyers | The coin page shows how supply is spread | One wallet can hold more than 2%, and a small pool is cheaper to manipulate |
 | Rush in the last minutes of the window | The price is the same for everyone at any time | The cap is highest at the end, so people who aren't watching may miss their chance to top up |
 | Team buys through many wallets in the opening | Wallet cap, public buys and holder maps | Careful teams can avoid detection, and the lock only covers wallets we know about |

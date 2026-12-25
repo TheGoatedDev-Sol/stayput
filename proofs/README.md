@@ -26,6 +26,8 @@ lake build
 | The one-price opening can't oversell; if a team sets a minimum and misses it, refunds are in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
 | The rising wallet cap holds after any sequence of buys, so at most 2% of supply per wallet once 50 SOL is in | `Window.lean` | `caps_always_hold`, `no_wallet_over_2_percent` |
 | The team's public wallet never gets over 20% of supply | `Window.lean` | `team_never_over_20_percent` |
+| Launching and emergency refunds never overlap, and one of them is always possible after the window | `Refund.lean` | `launch_and_refund_never_overlap`, `always_a_way_forward` |
+| Refunds are covered in full, in any order | `Refund.lean` | `refund_always_covered` |
 | Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |

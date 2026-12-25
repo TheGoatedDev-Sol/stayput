@@ -4,6 +4,7 @@ import Launchpad.ProRata
 import Launchpad.TeamLock
 import Launchpad.Opening
 import Launchpad.Window
+import Launchpad.Refund
 import Launchpad.PriceCheck
 import Launchpad.Limits
 /-! Prints what each main theorem rests on, plus worked numbers from the design. -/
@@ -31,6 +32,10 @@ open Launchpad
 #print axioms release_is_slow
 #print axioms fully_unlocks
 #print axioms dump_at_launch_loses
+#print axioms launch_and_refund_never_overlap
+#print axioms no_launch_after_refunds_open
+#print axioms always_a_way_forward
+#print axioms refund_always_covered
 #print axioms caps_always_hold
 #print axioms no_wallet_over_2_percent
 #print axioms team_never_over_20_percent

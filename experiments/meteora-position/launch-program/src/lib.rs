@@ -17,6 +17,7 @@ mod wsol { super::declare_id!("So11111111111111111111111111111111111111112"); }
 const SUPPLY: u64 = 1_000_000_000_000_000; // 1 billion coins, 6 decimals
 const HALF: u64 = SUPPLY / 2;
 const TRADING_DELAY: u64 = 600; // seconds after launch, so everyone can have their coins first
+const REFUND_AFTER: u64 = 3 * 24 * 3600; // launching stops and refunds start this long after the window closes
 const START_CAP: u64 = 2_000_000_000; // 2 SOL
 const RENT_DEPOSIT: u64 = 100_000_000; // paid by whoever launches, unused part returned
 const MIN_SQRT_PRICE: u128 = 4_295_048_016;
@@ -31,6 +32,8 @@ const WRONG_ACCOUNT: u32 = 5;
 const ALREADY_DONE: u32 = 6;
 const WRONG_PRICE: u32 = 7;
 const NOT_LAUNCHED: u32 = 8;
+const TOO_LATE: u32 = 9;
+const TOO_EARLY: u32 = 10;
 
 type Res<T> = Result<T, ProgramError>;
 fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(ProgramError::Custom(code)) } }
@@ -81,19 +84,21 @@ fn close_to(used: u64, target: u64, slack: u64) -> bool { used <= target && targ
 entrypoint!(process);
 fn process(id: &Pubkey, a: &[AccountInfo], data: &[u8]) -> ProgramResult {
     let (tag, d) = data.split_first().ok_or(ProgramError::InvalidInstructionData)?;
-    match tag { 0 => open(id, a, d), 1 => buy(id, a, d), 2 => launch(id, a, d), 3 => hand_out(id, a), 4 => collect(id, a), _ => Err(ProgramError::InvalidInstructionData) }
+    match tag { 0 => open(id, a, d), 1 => buy(id, a, d), 2 => launch(id, a, d), 3 => hand_out(id, a), 4 => collect(id, a), 5 => refund(id, a), _ => Err(ProgramError::InvalidInstructionData) }
 }
 fn derive(id: &Pubkey, kind: &[u8], launch: &Pubkey) -> (Pubkey, u8) { Pubkey::find_program_address(&[kind, launch.as_ref()], id) }
 fn ours(id: &Pubkey, launch: &AccountInfo) -> ProgramResult { need(launch.owner == id && launch.data_len() == LAUNCH_SIZE, WRONG_ACCOUNT) }
 
-/// Accounts: team, launch, system.
+/// Accounts: team, launch, vault, system.
 fn open(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
-    let [team, l, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    let [team, l, vault, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
     if !team.is_signer { return Err(ProgramError::MissingRequiredSignature); }
     let n = arg(d, 0, 8)?;
     let (key, bump) = Pubkey::find_program_address(&[b"launch", team.key.as_ref(), n], id);
-    need(*l.key == key, WRONG_ACCOUNT)?;
+    need(*l.key == key && *vault.key == derive(id, b"vault", l.key).0, WRONG_ACCOUNT)?;
     need(l.owner != id, ALREADY_DONE)?;
+    // A small reserve, so refunds never leave the vault below Solana's minimum balance, which would block them.
+    pay(team.key, vault.key, Rent::get()?.minimum_balance(0), a, &[])?;
     create(team.key, &[], l, &[b"launch", team.key.as_ref(), n, &[bump]], LAUNCH_SIZE, *id, a)?;
     l.try_borrow_mut_data()?[1..33].copy_from_slice(team.key.as_ref());
     set(l, 33, arg64(d, 0)?)?;
@@ -135,6 +140,7 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     need(l.try_borrow_data()?[0] == 0, ALREADY_DONE)?;
     let now = Clock::get()?.unix_timestamp as u64;
     need(now >= get(l, 41)?, WINDOW_OPEN)?;
+    need(now < get(l, 41)? + REFUND_AFTER, TOO_LATE)?;
     let ((vk, vb), (mk, mb), (nk, nb)) = (derive(id, b"vault", l.key), derive(id, b"mint", l.key), derive(id, b"nft", l.key));
     need(*vault.key == vk && *mint.key == mk && *nft.key == nk && *wsol_mint.key == wsol::ID, WRONG_ACCOUNT)?;
     need(*coins.key == ata_of(&vk, &mk) && *sol.key == ata_of(&vk, &wsol::ID), WRONG_ACCOUNT)?;
@@ -201,6 +207,21 @@ fn hand_out(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     create_ata(caller.key, to.key, &owner, mint.key, a)?;
     let amount = (HALF as u128 * get(receipt, 0)? as u128 / get(l, 49)? as u128) as u64;
     call(token::ID, vec![w(coins.key), w(to.key), rs(&vk)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, &[&[b"vault", l.key.as_ref(), &[vb]]])
+}
+
+/// Emergency exit, for a coin that still hasn't launched 3 days after its window closed. Anyone may call this for
+/// any buyer, and the SOL only goes to that buyer. Accounts: launch, receipt, buyer, vault, system.
+fn refund(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [l, receipt, buyer, vault, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    ours(id, l)?;
+    need(l.try_borrow_data()?[0] == 0, ALREADY_DONE)?;
+    need(Clock::get()?.unix_timestamp as u64 >= get(l, 41)? + REFUND_AFTER, TOO_EARLY)?;
+    let (vk, vb) = derive(id, b"vault", l.key);
+    let key = Pubkey::find_program_address(&[b"buy", l.key.as_ref(), buyer.key.as_ref()], id).0;
+    need(*receipt.key == key && receipt.owner == id && *vault.key == vk, WRONG_ACCOUNT)?;
+    need(receipt.try_borrow_data()?[8] == 0, ALREADY_DONE)?;
+    receipt.try_borrow_mut_data()?[8] = 1;
+    pay(&vk, buyer.key, get(receipt, 0)?, a, &[&[b"vault", l.key.as_ref(), &[vb]]])
 }
 
 /// Anyone may call this. Accounts: launch, Meteora, then Meteora's `claim_position_fee` accounts.

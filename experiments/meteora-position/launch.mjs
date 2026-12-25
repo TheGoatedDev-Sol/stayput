@@ -1,12 +1,14 @@
 // A whole launch, from the first buy to the first trade, then attempts to block or cheat it.
 import { ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
+import fs from "node:fs";
+import { LiteSVM } from "litesvm";
 import * as spl from "@solana/spl-token";
 import BN from "bn.js";
 import * as sdk from "@meteora-ag/cp-amm-sdk";
 import { DAMM, SOL, TOKEN, WSOL, addr, amm, check, connection, env, finish, fund, metas, now, payer, rejected, send, setTime, start, thief, why } from "./engine.mjs";
 
-const ours = Keypair.generate().publicKey, HOURS_48 = 48 * 3600, DELAY = 600, HALF = 500_000_000_000_000n;
-const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/ };
+const ours = Keypair.generate().publicKey, HOURS_48 = 48 * 3600, DELAY = 600, DAYS_3 = 3 * 24 * 3600, HALF = 500_000_000_000_000n;
+const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/, late: /0x9$/, wait: /0xa$/ };
 start(ours, "local/launch_test.so");
 
 const pda = (...s) => PublicKey.findProgramAddressSync(s.map(x => typeof x === "string" ? Buffer.from(x) : x.toBuffer?.() ?? x), ours)[0];
@@ -28,7 +30,7 @@ class Launch {
     this.nftAccount = sdk.derivePositionNftAccount(this.nft); this.a = sdk.deriveTokenVaultAddress(this.mint, this.pool); this.b = sdk.deriveTokenVaultAddress(WSOL, this.pool);
     this.buyers = new Map(); this.total = 0n;
   }
-  open(length = HOURS_48) { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [SYS]], this.id, u64(length))], [this.team]); }
+  open(length = HOURS_48) { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [SYS]], this.id, u64(length))], [this.team]); }
   buyIx(who, sol) { return ix(1, [[who.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [pda("buy", this.key, who.publicKey), "w"], [SYS]], u64(sol)); }
   async buy(who, sol) { await send([this.buyIx(who, sol)], [who]); const k = who.publicKey.toBase58(); this.buyers.set(k, (this.buyers.get(k) ?? 0n) + BigInt(sol)); this.total += BigInt(sol); }
   /** The caller's price and liquidity. `skew` multiplies the price, to act as a dishonest caller. */
@@ -43,6 +45,7 @@ class Launch {
   handOutIx(caller, buyer, owner = buyer.equals(this.team.publicKey) ? this.lock : buyer) {
     return ix(3, [[caller.publicKey, "sw"], [this.key], [pda("buy", this.key, buyer), "w"], [buyer], [this.mint], [this.vault], [this.coins, "w"], [ata(this.mint, owner), "w"], [owner], [TOKEN], [SYS], [ATA]]);
   }
+  refundIx(buyer, receiptOf = buyer) { return ix(5, [[this.key], [pda("buy", this.key, receiptOf), "w"], [buyer, "w"], [this.vault, "w"], [SYS]]); }
   collectIx(coins = this.coins, sol = this.sol) {
     const m = metas("claim_position_fee", { pool_authority: sdk.derivePoolAuthority(), pool: this.pool, position: this.position, token_a_account: coins, token_b_account: sol, token_a_vault: this.a, token_b_vault: this.b,
       token_a_mint: this.mint, token_b_mint: WSOL, position_nft_account: this.nftAccount, signer: this.vault, token_a_program: TOKEN, token_b_program: TOKEN, event_authority: events, program: DAMM });
@@ -147,5 +150,29 @@ async function main() {
   const v = new Launch(person(1)); await v.open(); await fill(v, 5n * BigInt(SOL));
   e = ""; try { await squat(v.mint, false); } catch (x) { e = why(x); } check("with our design, a stranger can't create the pool first", !!e, e || "it went through");
   setTime(now() + HOURS_48); await v.launch(payer); bad = await inspect(v); check("and that launch still goes through", !bad.length, bad.join("; "));
+
+  console.log("-- Emergency refund, with Meteora broken");
+  const lamports = k => env.svm.getBalance(addr(k)) ?? 0n;
+  const r = new Launch(person(500)); await r.open(); const reserve = lamports(r.vault);
+  const tiny = [person(1), person(1), person(1)]; for (const t of tiny) await r.buy(t, 1000);   // far below Solana's minimum balance
+  await fill(r, 60n * BigInt(SOL)); await r.buy(r.team, 20 * SOL); const closes = now() + HOURS_48; setTime(closes);
+  const working = env.svm, broken = LiteSVM.fromBytes(working.toBytes()), fixed = LiteSVM.fromBytes(working.toBytes());
+  broken.addProgram(addr(DAMM), fs.readFileSync("local/position_vault.so")); env.svm = broken;   // Meteora's address now runs something else
+  e = ""; try { await r.launch(payer); } catch (x) { e = why(x); }
+  check("if Meteora breaks, the launch fails and all the SOL stays put", !!e && lamports(r.vault) === r.total + reserve, e);
+  setTime(closes + DAYS_3 - 1); const biggest = r.team.publicKey;
+  await rejected("no refunds one second before the 3 days are up", [r.refundIx(biggest)], [payer], CODE.wait);
+  setTime(closes + DAYS_3);
+  await rejected("nobody can take someone else's refund", [r.refundIx(thief.publicKey, biggest)], [thief], CODE.account);
+  await rejected("coins can't be handed out instead", [r.handOutIx(payer, tiny[0].publicKey)], [payer], /./);
+  let off = 0; const order = [...r.buyers].sort((x, y) => (x[1] < y[1] ? 1 : -1));                 // biggest first, tiny ones last
+  for (const [k, sol] of order) { const b = new PublicKey(k), was = lamports(b); await send([r.refundIx(b)]); if (lamports(b) - was !== sol) off++; }
+  check("everyone, the team included, gets back exactly what they put in", off === 0 && lamports(r.vault) === reserve, `${order.length} wallets, ${Number(r.total) / SOL} SOL`);
+  await rejected("nobody can be refunded twice", [r.refundIx(biggest)], [payer], CODE.done);
+  env.svm = fixed; setTime(closes + DAYS_3);
+  await rejected("once refunds open, the coin can't launch any more", [r.launchIx(payer)], [payer], CODE.late);
+  env.svm = working; setTime(closes + DAYS_3 - 1); await r.launch(payer); bad = await inspect(r);
+  check("if Meteora recovers in time, the coin still launches in the last second", !bad.length, bad.join("; "));
+  setTime(closes + 2 * DAYS_3); await rejected("a coin that launched can never be refunded", [r.refundIx(biggest)], [payer], CODE.done);
 }
 finish(main);

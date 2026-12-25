@@ -71,7 +71,6 @@ otherwise create its pool first and block the launch.
 
 ## To check before building
 
-- What happens to buyers' SOL if Meteora stops new pools from being created. The program needs a refund for that.
 - Meteora's licence is noncommercial. Using the deployed program is different from copying the code, but a lawyer
   should confirm.
 - Meteora's program was last deployed about 23 December 2026. Its newest version had no audit listed when checked.

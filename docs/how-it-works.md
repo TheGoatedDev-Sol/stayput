@@ -11,7 +11,8 @@ that SOL.
 - There is no limit on how many people can join or how much SOL comes in overall.
 - The coin and its pool are created together once the window closes. Trading opens 10 minutes later, so buyers can
   have their coins before anyone can trade in the pool.
-- The coin always launches when the window closes. Less SOL just means a lower starting market cap.
+- Low interest never stops a launch. Less SOL just means a lower starting market cap. The only ways a coin doesn't
+  launch are the optional minimum and the emergency refund below.
 - Half the supply is split between buyers: `your SOL / total SOL × tokens in the opening`, rounded down.
   The other half goes into the trading pool.
 - The final price is only known when the window closes. Buying early or late makes no difference to the price.
@@ -66,8 +67,18 @@ buyers don't hold the token yet, so Stay Put needs its own basic check from the 
 
 ### Optional minimum
 
-A team can choose to set a minimum, shown before the window opens. Only then can a launch be called off, and
-every buyer gets their full SOL back.
+A team can choose to set a minimum, shown before the window opens. If it isn't reached, the launch is called off and
+every buyer gets their full SOL back. Without one, low interest never stops a launch.
+
+### Emergency refund
+
+Anyone can trigger a launch as soon as the window closes, so this should almost never be needed. It covers the case
+where the pool can't be created at all, for example if Meteora changes or blocks pool creation.
+
+- If the coin hasn't launched **3 days after its window closes**, launching stops for good and refunds open.
+- Every buyer, the team included, gets back exactly the SOL they put in. Network fees aren't covered.
+- Anyone can trigger a refund, but the SOL only goes to the wallet that paid it.
+- A coin that has launched can never be refunded this way.
 
 ### Where the SOL goes
 

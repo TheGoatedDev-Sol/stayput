@@ -47,11 +47,21 @@ Attempts to block or cheat a launch:
 one unit of the coin, and in the test a stranger with a single unit could take the spot. So the coin is created in the
 same transaction as its pool, and nobody can hold any before then.
 
+**The emergency refund.** The test replaces Meteora's program with a broken one, so the launch fails:
+
+| Check | Result |
+|---|---|
+| The failed launch leaves all the SOL in place | Yes |
+| Refunds one second before the 3 days are up | Rejected |
+| Everyone gets back exactly what they put in, in any order | Yes |
+| Taking someone else's refund, or a second one | Rejected |
+| Launching once refunds are open | Rejected |
+| Meteora recovers in time and the coin launches in the last second | Works |
+| Refunding a coin that launched | Rejected |
+
 ## What these don't show
 
 - **Not covered:** refunds when a team's minimum isn't met, the price check, releasing team coins and paying holders.
-- **No way out yet.** If Meteora ever stopped new pools from being created, buyers' SOL would be stuck. The real program
-  needs a refund for that case.
 - A launch with no buyers can't create a pool.
 - Meteora can upgrade its program, so these have to be rerun against the live version.
 - LiteSVM is not mainnet, and its settings can differ slightly.
