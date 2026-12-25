@@ -1,0 +1,6 @@
+name = "launchpad"
+version = "0.1.0"
+defaultTargets = ["Launchpad"]
+
+[[lean_lib]]
+name = "Launchpad"

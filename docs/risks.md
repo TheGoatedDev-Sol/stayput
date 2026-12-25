@@ -1,0 +1,38 @@
+# Risks
+
+## Known attacks
+
+| Attack | What the design does | What is left |
+|---|---|---|
+| Team dumps from hidden wallets | The price falls, so its fees are forfeited and its public bag stays locked | A large enough hidden bag still profits |
+| Team buys through many wallets in the sale | Wallet cap and linked wallets shown | Careful teams can avoid detection |
+| Team props up the price to release fees | Checks use a full-day average | A spike on the fifth check still pays out |
+| Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
+| Slow bleed that stays just above 50% | None | The team is paid as normal |
+| Buying a dying coin for the payout | Payout weight includes time held | Early buyers of a dead coin may still gain |
+| Fake or AI-written updates | Updates never release money | None that matters |
+| Wash trading to inflate fees | Every trade costs 1.25% | The team can get part of its own fees back |
+
+The first and third gaps are proven in [`proofs/Launchpad/Limits.lean`](../proofs/Launchpad/Limits.lean).
+
+## Honest teams can lose fees
+
+A real project can fall more than 50% in a market crash and stay there for five days. Pricing in SOL
+and the five-day window help, but some good teams will forfeit fees.
+
+## Technical
+
+- **Price feed:** everything depends on an average price that is hard to manipulate. This is the most
+  sensitive part of the program.
+- **Proofs cover the model, not the code.** A Solana program still needs tests and an outside audit.
+
+## Legal
+
+A token sale, fee payouts to holders and a locked team allocation may all raise securities and other
+regulatory questions. A crypto lawyer needs to review the design before launch. Nothing here is legal
+or financial advice.
+
+## Wording
+
+Don't describe Stay Put as rug-proof, safe or insured. Accurate wording: "If the coin collapses,
+holders get the team's locked fees."
