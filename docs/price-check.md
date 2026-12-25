@@ -34,6 +34,27 @@ line, holders are paid on the fifth check.
 | Day length | Fixed 24-hour windows counted from when trading starts |
 | Price unit | SOL, read from the coin's own pool. No outside price feed |
 
+## On Meteora: one reading a minute
+
+Coins start on Meteora, which can't run our code on every trade. So anyone can send a transaction that records the
+pool's price. Stay Put runs a recorder, and teams and holders can run their own.
+
+| Rule | Why |
+|---|---|
+| Between two readings, only the **lower** price counts | A spike is worthless if anyone records a normal price before the next one |
+| One gap adds at most **120 seconds** | Nobody can fill hours with one fake reading |
+| Time nobody recorded counts as **not good** | A team can't avoid strikes by stopping its recorder during a crash |
+| Fees are marked at the **highest** price read since they were last collected | Nobody can get a low mark by waiting for a crash or pushing the price down |
+| A day with no readings at all is a bad day | Five of them send the fees to holders, so money can't get stuck |
+| Anyone can close a finished day 10 minutes after it ends | It works even if the pool can't be read any more |
+| Fees nobody settles for about 2.8 years go to holders | The program keeps 1,024 days of history |
+
+Day 1 starts when trading opens. Each day ends as one number, the highest price band where the coin spent at least 12
+hours at or above it. That number answers the question for every fee at once.
+
+**What it costs honest teams.** Someone has to record for more than 12 hours a day. If every recorder stopped for half a
+day, that day would be a strike, but it takes five to lose fees.
+
 ## Attacks
 
 | Attack | Why it fails, or what is left |
@@ -108,7 +129,5 @@ and [`research/attacks.py`](../research/attacks.py).
 
 ## Still to do
 
-- Write out the once-a-minute version in full. Coins start on Meteora, which can't run code on every trade as this
-  page describes. [Trading pool](pool.md) has the outline.
 - Simulate real holders reacting to a propped-up price.
 - Outside audit, with this check as the main focus.

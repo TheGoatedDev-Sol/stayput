@@ -5,6 +5,7 @@ import Launchpad.TeamLock
 import Launchpad.Opening
 import Launchpad.Window
 import Launchpad.Refund
+import Launchpad.Recorder
 import Launchpad.PriceCheck
 import Launchpad.Limits
 /-! Prints what each main theorem rests on, plus worked numbers from the design. -/
@@ -32,6 +33,18 @@ open Launchpad
 #print axioms release_is_slow
 #print axioms fully_unlocks
 #print axioms dump_at_launch_loses
+#print axioms separated_spikes_count_nothing
+#print axioms counted_never_exceeds_elapsed
+#print axioms one_dip_costs_at_most_two_minutes
+#print axioms mark_never_below_a_reading
+#print axioms day_band_answers_every_line
+#print axioms half_price_always_passes
+#print axioms passing_price_is_above_46_percent
+#print axioms cut_points_are_exact
+#print axioms thirteen_days_always_decide
+#print axioms decision_is_final
+#print axioms silence_pays_holders
+#print axioms no_lamport_lost_or_created
 #print axioms launch_and_refund_never_overlap
 #print axioms no_launch_after_refunds_open
 #print axioms always_a_way_forward
