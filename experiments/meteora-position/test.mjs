@@ -1,57 +1,14 @@
 // Can a program own a permanently locked Meteora DAMM v2 position and collect its fees?
-// Runs Meteora's real program in LiteSVM, a local Solana engine. No real money, and no wallet files are used.
-import fs from "node:fs";
-import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
-import { address, getTransactionDecoder } from "@solana/kit";
-import { FailedTransactionMetadata, LiteSVM } from "litesvm";
+import { Keypair, PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
+import { LiteSVM } from "litesvm";
 import * as spl from "@solana/spl-token";
 import BN from "bn.js";
 import * as sdk from "@meteora-ag/cp-amm-sdk";
+import { DAMM, SOL, TOKEN, WSOL, addr, amm, check, connection, env, finish, metas, payer, rejected, send, start, thief, why } from "./engine.mjs";
 
-const { CpAmm, CpAmmIdl } = sdk;
-const DAMM = new PublicKey("cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG");
-const TOKEN = spl.TOKEN_PROGRAM_ID, WSOL = spl.NATIVE_MINT, SOL = 1_000_000_000;
-const payer = Keypair.generate(), thief = Keypair.generate(), ours = Keypair.generate().publicKey;
-const addr = k => address(k.toBase58());
+const { CpAmmIdl } = sdk, ours = Keypair.generate().publicKey;
+start(ours, "local/position_vault.so");
 
-let svm = new LiteSVM().withNativeMints();
-const clock = svm.getClock(); clock.unixTimestamp = BigInt(Math.floor(Date.now() / 1000)); svm.setClock(clock);
-svm.addProgram(addr(DAMM), fs.readFileSync("local/cp_amm.so"));
-svm.addProgram(addr(ours), fs.readFileSync("local/position_vault.so"));
-svm.airdrop(addr(payer.publicKey), BigInt(1000 * SOL)); svm.airdrop(addr(thief.publicKey), BigInt(5 * SOL));
-
-/** Lets Meteora's library read accounts from the local engine instead of the network. */
-class Local extends Connection {
-  constructor() { super("http://127.0.0.1:1"); }
-  async getAccountInfo(k) {
-    const a = svm.getAccount(addr(k)); if (!a.exists) return null;
-    return { data: Buffer.from(a.data), owner: new PublicKey(a.programAddress), lamports: Number(a.lamports), executable: a.executable, rentEpoch: 0 };
-  }
-  async getAccountInfoAndContext(k) { return { context: { slot: 1 }, value: await this.getAccountInfo(k) }; }
-  async getMultipleAccountsInfo(ks) { return Promise.all(ks.map(k => this.getAccountInfo(k))); }
-  async getSlot() { return Number(svm.getClock().slot); }
-  async getBlockTime() { return Number(svm.getClock().unixTimestamp); }
-}
-const connection = new Local(), amm = new CpAmm(connection);
-
-let failed = 0;
-const check = (name, ok, detail = "") => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
-async function send(ixs, signers = [payer]) {
-  svm.expireBlockhash();
-  const tx = new Transaction().add(...ixs); tx.recentBlockhash = svm.latestBlockhash(); tx.feePayer = signers[0].publicKey; tx.sign(...signers);
-  const r = svm.sendTransaction(getTransactionDecoder().decode(tx.serialize()));
-  if (r instanceof FailedTransactionMetadata) { const e = new Error(r.toString()); e.logs = r.meta().logs(); throw e; }
-}
-const why = e => { const t = e.logs?.join("\n") ?? ""; return t.match(/Error Code: \w+/)?.[0] ?? t.match(/failed: [^\n]*/)?.[0] ?? e.message; };
-async function rejected(name, ixs, signers, reason) {
-  try { await send(ixs, signers); check(name, false, "it went through"); } catch (e) { check(name, reason.test(why(e)), why(e)); }
-}
-
-// Accounts for a Meteora instruction, in the order Meteora's published interface lists them.
-const metas = (name, a) => CpAmmIdl.instructions.find(i => i.name === name).accounts.map(x => {
-  if (!a[x.name]) throw new Error("missing " + x.name);
-  return { pubkey: a[x.name], isSigner: !!x.signer, isWritable: !!x.writable };
-});
 /** The same instruction sent through our program, which signs for the vault. */
 const viaOurs = (tag, name, a, args = Buffer.alloc(0)) => new TransactionInstruction({ programId: ours, data: Buffer.concat([Buffer.from([tag]), args]),
   keys: [{ pubkey: DAMM, isSigner: false, isWritable: false }, ...metas(name, a).map(k => ({ ...k, isSigner: false }))] });
@@ -61,7 +18,7 @@ const direct = (name, a, args = Buffer.alloc(0)) => new TransactionInstruction({
 async function main() {
   const mintKey = Keypair.generate(), mint = mintKey.publicKey, mine = spl.getAssociatedTokenAddressSync(mint, payer.publicKey);
   await send([SystemProgram.createAccount({ fromPubkey: payer.publicKey, newAccountPubkey: mint, space: spl.MINT_SIZE, programId: TOKEN,
-      lamports: Number(svm.minimumBalanceForRentExemption(BigInt(spl.MINT_SIZE))) }),
+      lamports: Number(env.svm.minimumBalanceForRentExemption(BigInt(spl.MINT_SIZE))) }),
     spl.createInitializeMint2Instruction(mint, 6, payer.publicKey, null), spl.createAssociatedTokenAccountInstruction(payer.publicKey, mine, payer.publicKey, mint),
     spl.createMintToInstruction(mint, mine, payer.publicKey, 1_000_000_000_000_000n)], [payer, mintKey]);
   const wsol = spl.getAssociatedTokenAddressSync(WSOL, payer.publicKey);
@@ -93,9 +50,9 @@ async function main() {
 
   let p = await amm.fetchPositionState(position); const all = p.unlockedLiquidity, zero = Buffer.alloc(16);
   // Control: on a throwaway copy, the same withdrawal does work while the liquidity is unlocked.
-  const real = svm; svm = LiteSVM.fromBytes(real.toBytes());
+  const real = env.svm; env.svm = LiteSVM.fromBytes(real.toBytes());
   let control = ""; try { await send([viaOurs(2, "remove_all_liquidity", acc, zero)]); } catch (e) { control = why(e); }
-  const pulled = (await spl.getAccount(connection, vaultSol)).amount; svm = real;
+  const pulled = (await spl.getAccount(connection, vaultSol)).amount; env.svm = real;
   check("control: before locking, the withdrawal route works", !control && pulled > BigInt(49 * SOL), control || `${Number(pulled) / SOL} SOL`);
   await send([viaOurs(0, "permanent_lock_position", acc, all.toArrayLike(Buffer, "le", 16))]);
   p = await amm.fetchPositionState(position);
@@ -119,11 +76,11 @@ async function main() {
 
   // Meteora can switch a pool off. Its operator key isn't ours, so set that flag in the local copy.
   await trade(WSOL, 5 * SOL); await trade(mint, 1_000_000_000);
-  const account = svm.getAccount(addr(pool)), raw = Buffer.from(account.data), decode = d => amm._program.coder.accounts.decode("pool", d);
+  const account = env.svm.getAccount(addr(pool)), raw = Buffer.from(account.data), decode = d => amm._program.coder.accounts.decode("pool", d);
   let at = -1;
   for (let i = 8; i < raw.length && at < 0; i++) { const c = Buffer.from(raw); c[i] = 1; if (raw[i] === 0 && decode(c).poolStatus === 1) at = i; }
   if (at < 0) throw new Error("pool status flag not found");
-  raw[at] = 1; svm.setAccount({ ...account, data: raw });
+  raw[at] = 1; env.svm.setAccount({ ...account, data: raw });
   let blocked = ""; try { await trade(mint, 1_000_000_001); } catch (e) { blocked = why(e); }
   check("a switched-off pool stops trading", (await amm.fetchPoolState(pool)).poolStatus === 1 && !!blocked, blocked);
   const was = (await spl.getAccount(connection, vaultSol)).amount;
@@ -131,5 +88,4 @@ async function main() {
   const now = (await spl.getAccount(connection, vaultSol)).amount;
   check("fees already earned can still be collected from a switched-off pool", !error && now > was, error || `${Number(now - was) / SOL} SOL`);
 }
-try { await main(); } catch (e) { failed++; console.log("ERROR", e.stack?.slice(0, 1200), (e.logs ?? []).slice(-12).join("\n")); }
-console.log(failed ? `${failed} failed` : "all passed"); process.exit(failed ? 1 : 0);
+finish(main);

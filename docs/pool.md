@@ -65,9 +65,13 @@ In a [local test](../experiments/meteora-position/README.md) with Meteora's real
 permanently locked position and collect its fees. Strangers couldn't collect them, and the locked liquidity couldn't be
 taken out. Fees already earned could still be collected after the pool was switched off.
 
+A second test ran a whole launch: the buying window, then one transaction that creates the coin and its pool and locks
+all the SOL, then the handout. The coin must not exist before that transaction. Anyone holding even one unit could
+otherwise create its pool first and block the launch.
+
 ## To check before building
 
-- Whether our program can create the pool itself. The test used an ordinary wallet for that step.
+- What happens to buyers' SOL if Meteora stops new pools from being created. The program needs a refund for that.
 - Meteora's licence is noncommercial. Using the deployed program is different from copying the code, but a lawyer
   should confirm.
 - Meteora's program was last deployed about 23 December 2026. Its newest version had no audit listed when checked.

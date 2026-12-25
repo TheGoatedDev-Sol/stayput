@@ -1,8 +1,11 @@
-# Can our program own a Meteora position?
+# Meteora tests
+
+Both tests run Meteora's real program in [LiteSVM](https://www.litesvm.com/), a local Solana engine. No real money.
+
+## 1. Can our program own a Meteora position?
 
 **Yes.** Meteora's docs don't say whether a program can hold a locked pool position and collect its fees, and the
-whole fee design depends on it. This test runs Meteora's real program in [LiteSVM](https://www.litesvm.com/), a
-local Solana engine, with a coin that has half its supply and 50 SOL in the pool.
+whole fee design depends on it. [`test.mjs`](test.mjs) uses a coin with half its supply and 50 SOL in the pool.
 
 | Check | Result |
 |---|---|
@@ -14,12 +17,45 @@ local Solana engine, with a coin that has half its supply and 50 SOL in the pool
 | Our own program tries to take the locked liquidity out | Rejected. The same call worked before locking |
 | Collect earned fees after Meteora switches the pool off | Works |
 
-## What it doesn't show
+## 2. Does a whole launch work?
 
-- An ordinary wallet created the pool here. In a real launch our program should do it.
-- Meteora can upgrade its program, so this has to be rerun against the live version.
+**Yes.** [`launch.mjs`](launch.mjs) runs a 48-hour window with 43 buyers and 142 SOL. Then one transaction creates the
+coin, creates the pool, puts all the SOL in it and locks it. Anyone can send that transaction.
+
+| Check | Result |
+|---|---|
+| Wallet cap and team cap during the window, including topping up | Enforced |
+| Buying after the window closes, or launching before it does | Rejected |
+| All the SOL and half the coins end up in the pool, locked, at the price everyone paid | Yes |
+| Every buyer gets exactly their share, once, in their own wallet | Yes |
+| The team's coins go to a locked address | Yes |
+| Trading works and our program collects its 1.20% | Yes |
+| Launches of 0.01 SOL, 1 SOL and 20,000 SOL | Work |
+| Trading can be held back until coins are handed out | Yes |
+
+Attempts to block or cheat a launch:
+
+| Attempt | Result |
+|---|---|
+| Whoever triggers the launch sets a price 1% too high or too low | Rejected |
+| A stranger sends SOL to the launch's addresses beforehand | Launch still works |
+| Launch twice, or collect coins twice | Rejected |
+| Redirect a buyer's coins, or the fees | Rejected |
+| Create the coin's pool first, to block the launch | Not possible in this design. See below |
+
+**Why the coin must not exist before launch.** Meteora allows one pool of this type per pair. Creating it takes at least
+one unit of the coin, and in the test a stranger with a single unit could take the spot. So the coin is created in the
+same transaction as its pool, and nobody can hold any before then.
+
+## What these don't show
+
+- **Not covered:** refunds when a team's minimum isn't met, the price check, releasing team coins and paying holders.
+- **No way out yet.** If Meteora ever stopped new pools from being created, buyers' SOL would be stuck. The real program
+  needs a refund for that case.
+- A launch with no buyers can't create a pool.
+- Meteora can upgrade its program, so these have to be rerun against the live version.
 - LiteSVM is not mainnet, and its settings can differ slightly.
-- `program/` is a test, not a draft of the real program. It has had no security review.
+- `program/` and `launch-program/` are tests, not drafts of the real program. They have had no security review.
 
 ## Running it
 
@@ -29,6 +65,7 @@ Needs Linux, macOS or WSL, plus Node and the Solana tools.
 mkdir -p local
 solana program dump -u mainnet-beta cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG local/cp_amm.so
 cargo build-sbf --manifest-path program/Cargo.toml --sbf-out-dir local
+cargo build-sbf --manifest-path launch-program/Cargo.toml --sbf-out-dir local
 npm ci --ignore-scripts
 npm test
 ```

@@ -53,7 +53,7 @@ still profit from dumping, and payouts soften a loss rather than cover it. See [
 | [Backtest](docs/backtest.md) | The rules replayed on 127 real coins |
 | [Open decisions](docs/open-decisions.md) | What still has to be settled before building |
 | [Proofs](proofs/README.md) | Lean 4 proofs of the accounting |
-| [Meteora test](experiments/meteora-position/README.md) | Checks that a program can own a locked position and collect its fees |
+| [Meteora test](experiments/meteora-position/README.md) | A whole launch run locally against Meteora's real program |
 | `research/` | Scripts and coin lists behind the backtest |
 
 ## Contributing
