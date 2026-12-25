@@ -24,7 +24,7 @@ line, holders are paid on the fifth check.
 3. **End of day.** The program finds the band where half the day was spent at or above it. That one number
    is stored as the day's price.
 4. **Settling.** Anyone can trigger it. The result depends only on stored numbers, so it doesn't matter who
-   calls it or when.
+   calls it, or when (within about 2.8 years on Meteora).
 
 | Detail | Choice |
 |---|---|
@@ -37,31 +37,44 @@ line, holders are paid on the fifth check.
 ## On Meteora: one reading a minute
 
 Coins start on Meteora, which can't run our code on every trade. So anyone can send a transaction that records the
-pool's price. Stay Put runs a recorder, and teams and holders can run their own.
+pool's price. The day is cut into 720 slots of two minutes, and 360 good slots make a good day.
 
 | Rule | Why |
 |---|---|
-| Between two readings, only the **lower** price counts | A spike is worthless if anyone records a normal price before the next one |
-| One gap adds at most **120 seconds** | Nobody can fill hours with one fake reading |
-| Time nobody recorded counts as **not good** | A team can't avoid strikes by stopping its recorder during a crash |
-| Fees are marked at the **highest** price read since they were last collected | Nobody can get a low mark by waiting for a crash or pushing the price down |
-| A day with no readings at all is a bad day | Five of them send the fees to holders, so money can't get stuck |
+| A slot counts at the **lowest** price anyone recorded in it | One honest reading cancels every spike in that slot, however it is timed |
+| A slot nobody recorded counts as **not good** | A team can't avoid strikes by stopping its recorder during a crash |
+| Fees are marked at the **highest finished slot** since they were last collected | A single spike or dip can't move the mark, because the lowest price counts within a slot and the highest between slots |
 | Anyone can close a finished day 10 minutes after it ends | It works even if the pool can't be read any more |
+| Five days with too few readings send the fees to holders | Money can't get stuck |
 | Fees nobody settles for about 2.8 years go to holders | The program keeps 1,024 days of history |
 
-Day 1 starts when trading opens. Each day ends as one number, the highest price band where the coin spent at least 12
-hours at or above it. That number answers the question for every fee at once.
+Day 1 starts when trading opens. Each day ends as one number, the highest price band where the coin spent at least 360
+slots at or above it. That number answers the question for every fee at once.
 
-**What it costs honest teams.** Someone has to record for more than 12 hours a day. If every recorder stopped for half a
-day, that day would be a strike, but it takes five to lose fees.
+### It depends on honest recording
+
+Stay Put would run a recorder, and teams and holders should run their own. It costs about 0.007 SOL per coin per day.
+
+| If this happens | Result |
+|---|---|
+| One honest reading lands in every slot | Spikes do nothing. This is proven |
+| Every recorder stops for more than 12 hours | That day is a strike, even for a healthy coin. It takes five to lose fees |
+| Nobody honest records at all | A team can fake a day. In our example it only pays if the price is already close to the line |
+| One slot is missed | A spike in it, costing about 1.5% of the pool's SOL, can raise the mark on all fees not collected yet. An honest team could lose those |
+| Nobody collects for days | Fees count from the day they are collected, not the day they were earned. A team could skip a crash that way |
+
+So a recorder should also **collect the fees at least once an hour**. That limits what one missed slot can affect.
+
+**Fast rises.** Marks can run up to about four minutes behind the price, in the team's favour.
 
 ## Attacks
 
 | Attack | Why it fails, or what is left |
 |---|---|
-| **Flash loan or same-block spike** | It lasts zero seconds, so it counts for nothing |
+| **Flash loan or same-block spike** | It lasts zero seconds, so it counts for nothing. On Meteora this needs one honest reading per slot |
 | **Pump just before the check** | There is no snapshot moment. Only time spent above the line counts |
-| **Many short spikes** | Each adds only its own seconds. How high they go is irrelevant |
+| **Many short spikes** | Each adds only its own seconds. How high they go is irrelevant. On Meteora this needs one honest reading per slot |
+| **Spiking the price so an honest team's fees get a mark it can't meet** | Same defence. The spike has to be the only reading in its slot |
 | **Wash trading to lower the average price** | There is no average. Each fee is judged on its own price |
 | **Wash trading to earn fees** | Costs 1.50% and returns at most 1.00% |
 | **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share |
@@ -129,5 +142,6 @@ and [`research/attacks.py`](../research/attacks.py).
 
 ## Still to do
 
+- Run several independent recorders, and decide who pays for them.
 - Simulate real holders reacting to a propped-up price.
 - Outside audit, with this check as the main focus.

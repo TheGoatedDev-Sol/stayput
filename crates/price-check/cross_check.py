@@ -27,7 +27,8 @@ class Coin:
         s.slots.setdefault(x,[]).append(max(1,min(255,band(root)-s.zero+24)))
         for old in [k for k in s.slots if k<=s.done-1 and k//720<s.today]: del s.slots[old]
     def collect(s,amount):
-        p=amount//6; s.platform+=p; s.fees.append([s.today,s.mark(),amount-p]); f=s.finished()
+        p=amount//6; s.platform+=p; f=s.finished()
+        if amount: s.fees.append([s.today,s.mark(),amount-p])           # an empty fee has nothing to decide
         if f>=0: s.carry=min(s.slots[f]); s.done=f
     def closedays(s,now):
         z=now-s.open; d=z//86400; s.close(d if z%86400>=600 else max(d-1,0))

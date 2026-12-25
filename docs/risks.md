@@ -14,6 +14,7 @@
 | Team buys through many wallets in the opening | Wallet cap, public buys and holder maps | Careful teams can avoid detection, and the lock only covers wallets we know about |
 | Team declares 0% but holds a hidden bag | The coin page shows 0% declared | Nothing forces a team to declare what it holds |
 | Team props up the price to release fees | Only time above the line counts, and a strike means three good days in a row | Works if few holders sell into it. See [Price check](price-check.md) |
+| Someone spikes the price so an honest team loses its fees | One honest reading in the same two minutes cancels it | A slot nobody else recorded |
 | Team wash-trades to weaken the check | Each fee is judged on its own price | None known |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
@@ -30,11 +31,13 @@ and the second chances help, but some good teams will forfeit fees.
 
 ## Technical
 
-- **Price check:** every payout depends on it, which makes it the most sensitive part of the program.
+- **Price check:** every payout depends on it, which makes it the most sensitive part of the program. On Meteora it
+  needs at least one honest recorder that rarely misses. See [Price check](price-check.md#it-depends-on-honest-recording).
 - **Relying on Meteora:** if coins trade there, Meteora could change fees, disable a pool or upgrade its
   program. See [Trading pool](pool.md).
 - **Locked programs can't be fixed.** Nobody can change the rules on a live coin, and nobody can repair a bug
   in one either.
+- **If Meteora changed how fees are claimed,** a locked version of Stay Put couldn't collect new fees any more.
 - **Proofs cover the model, not the code.** A Solana program still needs tests and an outside audit.
 
 ## Legal

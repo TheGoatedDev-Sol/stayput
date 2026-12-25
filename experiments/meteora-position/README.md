@@ -1,6 +1,6 @@
 # Meteora tests
 
-Both tests run Meteora's real program in [LiteSVM](https://www.litesvm.com/), a local Solana engine. No real money.
+All three tests run Meteora's real program in [LiteSVM](https://www.litesvm.com/), a local Solana engine. No real money.
 
 ## 1. Can our program own a Meteora position?
 
@@ -59,13 +59,42 @@ same transaction as its pool, and nobody can hold any before then.
 | Meteora recovers in time and the coin launches in the last second | Works |
 | Refunding a coin that launched | Rejected |
 
+## 3. Does the price check work on a real pool?
+
+**Yes, as long as someone honest is recording.** [`pricecheck.mjs`](pricecheck.mjs) runs 60 SOL coins for up to two weeks,
+with a reading every two minutes. The logic is in [`crates/price-check`](../../crates/price-check/README.md).
+
+| Coin | Result |
+|---|---|
+| Holds its price | The team gets half the fees after day 1 and the rest after day 7 |
+| Falls to 40% and stays there | Holders get everything on the fifth bad day |
+| Falls, then recovers | The team is paid after three good days in a row |
+| Price faked for 13 hours, with an honest recorder running | The day still counts as bad. It cost the cheater 201 SOL |
+| Price faked for 13 hours, with nobody else recording | **It works.** It cost 100 SOL in trading fees |
+| Price spiked so an honest team's fees get a mark it can't meet | The mark doesn't move and the team is paid |
+
+| Attempt | Result |
+|---|---|
+| Another coin's pool, price record or fee record, or a copy of the pool | Rejected |
+| Fees or payments sent to a stranger | Rejected |
+| Settling early, twice, or against another coin | Rejected |
+| An empty position planted to lower the mark | Rejected |
+| SOL sent in to look like fees | Ignored |
+| Meteora changes its pool layout | The price is refused, not guessed. Fees can still be collected |
+| Meteora stops working | Fees already collected are settled. With no readings they go to holders |
+
+**How we checked the checks.** We planted 28 bugs in the logic and 21 security holes in the program, one at a time, and the
+tests caught them all. A separate review by an AI model found that an earlier version let one quick spike cost an honest
+team its fees. That is why the rule now uses two-minute slots. It isn't a substitute for an outside audit.
+
 ## What these don't show
 
-- **Not covered:** refunds when a team's minimum isn't met, the price check, releasing team coins and paying holders.
+- **Not covered:** refunds when a team's minimum isn't met, releasing team coins and paying holders. Holders' part of the fees only adds up in the
+  program for now.
 - A launch with no buyers can't create a pool.
 - Meteora can upgrade its program, so these have to be rerun against the live version.
 - LiteSVM is not mainnet, and its settings can differ slightly.
-- `program/` and `launch-program/` are tests, not drafts of the real program. They have had no security review.
+- `program/` and `launch-program/` are tests, not drafts of the real program. They have had no outside audit.
 
 ## Running it
 

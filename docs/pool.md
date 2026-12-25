@@ -44,17 +44,9 @@ change it. We must say so plainly and not claim that nothing can ever change.
 None of it is added to the pool's liquidity, because all the opening SOL is already locked there. The split for our
 own pool isn't decided.
 
-**The price check.** Without code on every trade, a small program reads the pool once a minute:
-
-- It counts the **lower** of the last two readings, so a brief spike is ignored if anyone records a normal price
-  on either side of it.
-- One reading can add at most two minutes, so a gap in recording can't be filled with a fake price.
-- Fees earned since the last reading are marked at the **higher** of the two prices.
-- Anyone can record. It costs about 0.007 SOL per coin per day in base network fees.
-
-In our cost model, faking half a day with quick spikes always costs more than holding the price up for real. So this
-adds no cheaper attack than the one described in [Price check](price-check.md). It is modelled in
-[`research/attacks.py`](../research/attacks.py), not proven or tested on-chain.
+**The price check.** Without code on every trade, anyone can record the pool's price, about once a minute. Each
+two-minute slot counts at the lowest price recorded in it, so one honest reading cancels any spike. The rules and what they
+depend on are in [Price check](price-check.md#on-meteora-one-reading-a-minute).
 
 **Outside liquidity.** Others can add liquidity and earn part of the fees, which lowers the team's and platform's
 income. They can also create other pools for the same token, on any design.
@@ -68,6 +60,9 @@ taken out. Fees already earned could still be collected after the pool was switc
 A second test ran a whole launch: the buying window, then one transaction that creates the coin and its pool and locks
 all the SOL, then the handout. The coin must not exist before that transaction. Anyone holding even one unit could
 otherwise create its pool first and block the launch.
+
+A third test runs the price check on real Meteora pools for weeks of simulated time: coins that hold, crash and recover,
+and people trying to cheat.
 
 ## To check before building
 
