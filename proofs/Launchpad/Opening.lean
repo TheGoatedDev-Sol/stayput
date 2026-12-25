@@ -36,6 +36,23 @@ theorem paying_team_makes_its_bag_free (sol tokens bag : Nat) (h : bag ≤ token
   rw [Nat.mul_comm tokens]
   exact Nat.mul_le_mul_left _ h
 
+/-- General cap: if a buyer put in at most `b/a` of the SOL, they get at most `b/a` of the tokens. -/
+theorem share_capped (tokens total sol a b : Nat) (ht : 0 < total) (h : a * sol ≤ b * total) :
+    a * saleTokens tokens total sol ≤ b * tokens := by
+  unfold saleTokens share
+  apply Nat.le_of_mul_le_mul_right _ ht
+  calc a * (tokens * sol / total) * total = a * (tokens * sol / total * total) := Nat.mul_assoc ..
+    _ ≤ a * (tokens * sol) := Nat.mul_le_mul_left _ (Nat.div_mul_le_self _ _)
+    _ = tokens * (a * sol) := Nat.mul_left_comm ..
+    _ ≤ tokens * (b * total) := Nat.mul_le_mul_left _ h
+    _ = b * tokens * total := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+
+/-- If the team's SOL is at most 40% of the opening, it gets at most 20% of supply. -/
+theorem team_cap_is_20_percent (half total sol : Nat) (ht : 0 < total) (h : 5 * sol ≤ 2 * total) :
+    100 * saleTokens half total sol ≤ 20 * (2 * half) := by
+  have := share_capped half total sol 5 2 ht h
+  omega
+
 /-- The pool's price can never fall below a quarter of the opening price, even if every token
 handed out is sold back. Price is SOL per token, so after selling `bag` it is the opening price
 times `tokens² / (tokens + bag)²`. -/

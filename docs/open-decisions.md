@@ -4,12 +4,9 @@ To settle before writing the Solana program.
 
 | Decision | Starting point |
 |---|---|
-| Share of supply in the opening | Half, with the other half in the trading pool |
-| Opening minimum | Set per launch, shown before the opening starts |
-| Wallet cap | 1% of supply, except the team's public wallet |
-| How linked wallets are detected | Shared funding source, shown as a warning and not an automatic ban |
+| Starting wallet cap | 2 SOL, then 2% of supply. Not tested, and its dollar value moves with SOL |
+| How linked wallets are detected | Shared funding source |
 | Pool program | Our own, since the price check needs a hook into every trade |
-| What counts as a check-in | A message signed by the team's public wallet |
 | Program upgrade control | Multisig with a delay, then locked |
 
 ## Next steps

@@ -7,11 +7,53 @@ Numbers marked † are starting points, not tested values.
 This is a token launch, not a raise. People spend SOL to get the token, and the team never receives
 that SOL.
 
-- Runs for 48 hours. Everyone pays the same final price, including the team.
-- Tokens are split by SOL contributed: `your SOL / total SOL × tokens in the opening`, rounded down.
-- The final price is only known when the opening closes. Buying early or late gives the same price.
-- There is a cap per wallet, and wallets that look linked are shown publicly.
-- If the opening misses its minimum, every buyer gets their full contribution back.
+- For 48 hours, anyone can buy in, and everyone gets the same price, including the team.
+- There is no limit on how many people can join or how much SOL comes in overall.
+- The coin always launches when the window closes. Less SOL just means a lower starting market cap.
+- Half the supply is split between buyers: `your SOL / total SOL × tokens in the opening`, rounded down.
+  The other half goes into the trading pool.
+- The final price is only known when the window closes. Buying early or late makes no difference to the price.
+- SOL can be added during the window but not withdrawn. This stops someone faking demand with many
+  wallets and pulling out at the end. Buyers must be told before they buy.
+
+### Wallet cap
+
+Each wallet can put in up to **2 SOL†, or enough for 2% of supply, whichever is more.** The cap rises as more
+people join, so anyone can top back up to 2%.
+
+| Total SOL in so far | Most one wallet can have in | Share of supply |
+|---|---|---|
+| 20 SOL | 2 SOL | 5% |
+| 50 SOL | 2 SOL | 2% |
+| 100 SOL | 4 SOL | 2% |
+| 200 SOL | 8 SOL | 2% |
+| 1,000 SOL | 40 SOL | 2% |
+
+- The cap is checked once, when someone buys. The total only goes up, so a buy inside the cap can never
+  end up over it, and nothing has to be sent back.
+- Under 50 SOL, a wallet can hold more than 2%. The coin page shows how supply is spread.
+- Wallets that look linked are shown as a public warning. They are not blocked, because detection makes
+  mistakes.
+- The team's public wallet is separate. It can have in up to 40% of the total so far, which is 20% of
+  supply, so it can only buy once others have.
+
+### Live share
+
+While the window is open, the coin page shows each buyer:
+
+- what they put in, and their share of supply right now
+- the total SOL in and the starting market cap it implies
+- how much more they can add
+- the time left
+
+These are estimates until the window closes. The page should also explain that a falling share isn't a loss:
+2 SOL is 2% of a coin starting at 100 SOL, or 1% of one starting at 200 SOL. Either way it is worth 2 SOL at
+the opening price.
+
+### Optional minimum
+
+A team can choose to set a minimum, shown before the window opens. Only then can a launch be called off, and
+every buyer gets their full SOL back.
 
 ### Where the SOL goes
 
@@ -74,7 +116,7 @@ everything. In the backtest that rule paid teams 76% of the locked fees on coins
 
 ## 5. Check-ins
 
-The team posts a signed update every week. Missing two in a row sends all unpaid fees to holders.
+The team's public wallet signs a short update every week, shown on the coin page. Missing two in a row sends all unpaid fees to holders.
 Posting never releases money by itself, so junk updates gain nothing.
 
 ## 6. Holder payouts

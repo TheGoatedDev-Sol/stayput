@@ -22,7 +22,9 @@ lake build
 | The price can't fall below 25% of the opening price | `Opening.lean` | `price_floor_is_a_quarter` |
 | Payouts can't exceed the pot; rounding dust is at most 1 lamport per holder | `ProRata.lean` | `never_overpays`, `dust_at_most_one_each` |
 | Splitting a bag across wallets never pays more | `ProRata.lean` | `splitting_wallets_never_helps` |
-| The one-price opening can't oversell; a failed opening refunds in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
+| The one-price opening can't oversell; if a team sets a minimum and misses it, refunds are in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
+| The rising wallet cap holds after any sequence of buys, so at most 2% of supply per wallet once 50 SOL is in | `Window.lean` | `caps_always_hold`, `no_wallet_over_2_percent` |
+| The team's public wallet never gets over 20% of supply | `Window.lean` | `team_never_over_20_percent` |
 | Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
