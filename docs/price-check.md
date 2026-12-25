@@ -45,7 +45,7 @@ line, holders are paid on the fifth check.
 | **Wash trading to earn fees** | Costs 1.25% and returns at most 0.80% |
 | **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share |
 | **Trading at a fake price in another pool** | Only the coin's own pool counts, and its liquidity is locked |
-| **Moving liquidity to make the price easy to push** | Outside liquidity can't be added to or removed from this pool |
+| **Moving liquidity to make the price easy to push** | Our liquidity is locked. On Meteora, outsiders can still add and remove their own |
 | **Sending tokens straight to the pool** | The price uses the program's own records, not token balances |
 | **Calling the check late, early or not at all** | The result is the same, and anyone can call it |
 | **Changing the clock** | Solana's clock is set by validators as a group. A few seconds don't matter over 12 hours, and the program ignores time that goes backwards |
@@ -107,7 +107,7 @@ and [`research/attacks.py`](../research/attacks.py).
 
 ## Still to do
 
-- Settle the pool. This page describes the version that runs on every trade, which needs our own pool.
-  [Trading pool](pool.md) covers a once-a-minute version that works on Meteora.
+- Write out the once-a-minute version in full. Coins start on Meteora, which can't run code on every trade as this
+  page describes. [Trading pool](pool.md) has the outline.
 - Simulate real holders reacting to a propped-up price.
 - Outside audit, with this check as the main focus.

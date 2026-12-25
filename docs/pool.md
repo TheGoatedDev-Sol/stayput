@@ -19,7 +19,7 @@ trades in. So the choice of pool decides both where people can trade and which r
 | **We can prove the pool code** | No | Yes |
 | **Work and audit cost** | Lower | Much higher |
 
-## Recommendation
+## Decision
 
 **Start on Meteora, then move to our own pool for later launches.**
 
@@ -42,7 +42,7 @@ change it. We must say so plainly and not claim that nothing can ever change.
 | Meteora | 0 | 0.25% |
 
 Dropping the liquidity share is the smallest loss, because all the opening SOL is already locked in the pool.
-The current proofs use the first column and would need updating.
+The proofs use the Meteora column.
 
 **The price check.** Without code on every trade, a small program reads the pool once a minute:
 

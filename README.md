@@ -30,8 +30,8 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
 | Share of volume | Goes to |
 |---|---|
 | 0.80% | Team, or holders if the team forfeits it |
-| 0.20% | Permanent liquidity |
-| 0.25% | Platform |
+| 0.20% | Platform |
+| 0.25% | Meteora, whose pool the coin trades in |
 
 Every team gets the same share, whether it buys supply or not.
 

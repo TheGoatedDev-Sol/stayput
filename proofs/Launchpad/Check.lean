@@ -9,7 +9,8 @@ import Launchpad.Limits
 /-! Prints what each main theorem rests on, plus worked numbers from the design. -/
 open Launchpad
 #print axioms fee_conserved
-#print axioms daily_half_beats_30bps
+#print axioms received_conserved
+#print axioms team_gets_at_least_80_percent
 #print axioms vault_solvent
 #print axioms always_settles
 #print axioms lasting_crash_pays_holders
@@ -37,7 +38,7 @@ open Launchpad
 #print axioms paying_team_makes_its_bag_free
 #print axioms no_lock_stops_every_dump
 -- $200,000 of volume: fee, platform, liquidity, daily half, held half
-#eval let f := fee 200000; (f, platformCut f, liquidityCut f, dailyHalf f, heldHalf f)
+#eval let f := fee 200000; let r := received f; (f, meteoraCut f, platformCut r, dailyHalf r, heldHalf r)
 -- $50,000 opening, half the supply in the pool: dumping a 20% bag that cost $20,000
 #eval dumpProceeds 50000 50 20
 -- bag of 1,000,000 locked 30 days, released over 50 good days: after 0, 1, 25, 50 and 80 good days

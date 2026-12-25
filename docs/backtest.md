@@ -23,7 +23,9 @@ Share of locked fees that would have gone to the team:
 Each row changes one thing from the base rule unless noted. Figures are pooled by fee amount, so
 high-volume coins count more.
 
-With the base rule and with the current design, 60 of the 61 coins that held up paid the team more than a 0.30% creator fee.
+With the base rule and with the current design, 60 of the 61 coins that held up paid the team more than a flat 0.30%
+creator fee. Pump.fun's creator fee is higher than that at many sizes. Against its real rates, the team earns more
+here on 25 of 61. See [Economics](economics.md#compared-with-pumpfun).
 
 **7 versus 14 days is not settled by this data.** The gap is within the range chance could produce.
 Seven days was chosen because teams are paid sooner. It halves the held pot.
@@ -60,6 +62,7 @@ cd research
 python fetch_prices.py   # about 25 minutes, within the free rate limit
 python compare.py
 python price_check.py      # the current price check
+python creator_fees.py     # team income compared with pump.fun
 python attacks.py          # attack costs, needs no data
 ```
 
