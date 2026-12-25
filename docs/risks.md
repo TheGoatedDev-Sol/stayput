@@ -5,7 +5,8 @@
 | Attack | What the design does | What is left |
 |---|---|---|
 | Team dumps from hidden wallets | The price falls, so its fees are forfeited and its public bag stays locked | A large enough hidden bag still profits |
-| Team buys through many wallets in the sale | Wallet cap and linked wallets shown | Careful teams can avoid detection |
+| Team buys through many wallets in the sale | Wallet cap and linked wallets shown | Careful teams can avoid detection, and the lock only covers wallets we know about |
+| Team declares 0% but holds a hidden bag | The coin page shows 0% declared | Nothing forces a team to declare what it holds |
 | Team props up the price to release fees | Checks use a full-day average | A spike on the fifth check still pays out |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |

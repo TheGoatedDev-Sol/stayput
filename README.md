@@ -10,10 +10,11 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
 
 ## How it works
 
-1. **One price for everyone.** Each coin opens with a timed sale. No sniping, no cheaper early price.
+1. **One price for everyone.** Each coin opens with a 48-hour sale. No sniping, no cheaper early price.
    If it misses its minimum, everyone is refunded.
-2. **The team's bag is public and locked.** The team buys in the same sale at the same price, up to
-   20% of supply. Nothing unlocks for 14 days, then 2% of the bag per good day.
+2. **The team can buy, but it's public and locked.** Teams can buy anywhere from 0% to 20% of supply,
+   in the same sale at the same price. They choose the lock length, at least 30 days. After that it
+   releases slowly, at most 2% of the bag per good day.
 3. **Fees are held back.** Half of the team's fees are checked after 24 hours, half after 7 days.
    They are released if the price is still at least 50% of what it was when the fees were earned.
 4. **Five chances.** A failed check rolls over to the next day. Five failures in a row and those fees
@@ -24,17 +25,11 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
 
 | Share of volume | Goes to |
 |---|---|
-| 0.80% | Team and holders (see below) |
+| 0.80% | Team, or holders if the team forfeits it |
 | 0.20% | Permanent liquidity |
 | 0.25% | Platform |
 
-The team's part of the 0.80% depends on how much supply it publicly locks. Holders get the rest.
-
-| Publicly locked | Team | Holders |
-|---|---|---|
-| Under 5% | 0.20% | 0.60% |
-| 5% to under 10% | 0.50% | 0.30% |
-| 10% or more | 0.80% | 0% (plus any fees the team forfeits) |
+Every team gets the same share, whether it buys supply or not.
 
 ## What it doesn't do
 

@@ -11,8 +11,7 @@ lake build
 | Rule | File | Main theorems |
 |---|---|---|
 | Every lamport of the 1.25% fee is accounted for | `Fees.lean` | `fee_conserved` |
-| Locking more supply publicly never lowers the team's share | `Fees.lean` | `lock_more_never_earns_less` |
-| At 10% locked, the daily half alone is at least a 0.30% creator fee | `Fees.lean` | `daily_half_beats_30bps` |
+| The daily half alone is at least a 0.30% creator fee | `Fees.lean` | `daily_half_beats_30bps` |
 | The vault always balances, and money can't get stuck | `Vault.lean` | `vault_solvent`, `always_settles` |
 | A crash that lasts through the checks pays holders | `Vault.lean` | `lasting_crash_pays_holders` |
 | A coin that recovers in time pays the team | `Vault.lean` | `recovery_pays_team` |
@@ -20,7 +19,8 @@ lake build
 | Payouts can't exceed the pot; rounding dust is at most 1 lamport per holder | `ProRata.lean` | `never_overpays`, `dust_at_most_one_each` |
 | Splitting a bag across wallets never pays more | `ProRata.lean` | `splitting_wallets_never_helps` |
 | The one-price sale can't oversell; a failed sale refunds in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
-| Team bag: 14-day cliff, pauses on bad days, fully unlocks after 50 good days | `TeamLock.lean` | `cliff`, `bad_day_pauses`, `fully_unlocks` |
+| Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
+| Release is slow (at most 2% of the bag per good day), pauses on bad days, and does finish | `TeamLock.lean` | `release_is_slow`, `bad_day_pauses`, `fully_unlocks` |
 
 ## What this does not prove
 

@@ -7,7 +7,6 @@ import Launchpad.Limits
 open Launchpad
 #print axioms fee_conserved
 #print axioms daily_half_beats_30bps
-#print axioms lock_more_never_earns_less
 #print axioms vault_solvent
 #print axioms always_settles
 #print axioms lasting_crash_pays_holders
@@ -17,10 +16,12 @@ open Launchpad
 #print axioms dust_at_most_one_each
 #print axioms splitting_wallets_never_helps
 #print axioms sale_never_oversells
-#print axioms cliff
+#print axioms always_locked_30_days
+#print axioms release_is_slow
 #print axioms fully_unlocks
 #print axioms no_lock_stops_every_dump
--- $200,000 of volume, 10% locked: fee, platform, liquidity, daily half, held half
-#eval let f := fee 200000; (f, platformCut f, liquidityCut f, dailyHalf f 1000, heldHalf f 1000)
--- same volume, 5% and 0% locked: team part, holder part
-#eval let f := fee 200000; (teamPart f 500, holderPart f 500, teamPart f 0, holderPart f 0)
+-- $200,000 of volume: fee, platform, liquidity, daily half, held half
+#eval let f := fee 200000; (f, platformCut f, liquidityCut f, dailyHalf f, heldHalf f)
+-- bag of 1,000,000 locked 30 days, released over 50 good days: after 0, 1, 25, 50 and 80 good days
+#eval let t : LockTerms := ⟨10000000, 1000000, 30, 50, by omega, by omega, by omega⟩
+  [0, 1, 25, 50, 80].map (unlocked t)
