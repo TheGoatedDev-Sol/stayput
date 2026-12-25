@@ -23,7 +23,7 @@ impl Coin {
     fn collect(&mut self, amount: u64) {
         let today = self.c().today();
         while self.days.len() as u64 <= today { let mut d = vec![0; Day::SIZE]; Day::create(&mut d, self.days.len() as u64, &[7; 32]).unwrap(); self.days.push(d); }
-        Check::load(&mut self.check).unwrap().collect(amount, &mut Day::load(&mut self.days[today as usize]).unwrap()).unwrap();
+        Check::load(&mut self.check).unwrap().collect(amount, Some(&mut Day::load(&mut self.days[today as usize]).unwrap())).unwrap();
     }
     /// `hours` at one price, read every 60 seconds.
     fn hold(&mut self, hours: u64, root: u128) { for _ in 0..hours * 60 { self.now += 60; self.read(root); } }
@@ -92,6 +92,12 @@ fn gaps_and_silence_count_as_bad() {
 fn marks_use_the_highest_price_since_collecting() {
     let mut c = Coin::new(); c.now += 60; c.read(ROOT * 2); c.now += 60; c.read(at(1, 3));
     assert_eq!(c.c().mark(), 40); c.collect(600); assert!(c.c().mark() < 24);
+}
+#[test]
+fn collecting_needs_the_right_day() {
+    let mut c = Coin::new(); c.hold(25, ROOT); let mut old = vec![0; Day::SIZE]; let mut old = Day::create(&mut old, 0, &[0; 32]).unwrap();
+    assert_eq!(c.c().collect(5, Some(&mut old)), Err(Error::BadAccount)); assert_eq!(c.c().collect(5, None), Err(Error::BadAccount));
+    assert_eq!(c.c().collect(0, None), Ok(())); assert_eq!(c.money(), (0, 0, 0, 0));
 }
 #[test]
 fn clock_going_backwards_adds_nothing() {

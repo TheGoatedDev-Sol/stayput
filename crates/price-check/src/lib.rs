@@ -195,7 +195,10 @@ impl<'a> Check<'a> {
     }
 
     /// Books fees that just arrived. Must follow a `record` at the same moment, so the mark includes today's price.
-    pub fn collect(&mut self, received: u64, day: &mut Day) -> Res<()> {
+    /// `day` is only needed when something arrived.
+    pub fn collect(&mut self, received: u64, day: Option<&mut Day>) -> Res<()> {
+        if received == 0 { self.0[MARK] = self.0[LAST_BAND]; return Ok(()); }
+        let day = day.ok_or(Error::BadAccount)?;
         if day.day() != self.today() { return Err(Error::BadAccount); }
         let platform = received / 6;
         let team = received - platform;

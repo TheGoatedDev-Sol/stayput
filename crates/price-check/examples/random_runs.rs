@@ -31,7 +31,7 @@ fn main() {
                     c.record(now, root).unwrap(); let amount = r.below(1_000_000_000_000);
                     let today = c.today();
                     let d = days.entry(today).or_insert_with(|| { let mut b = vec![0; Day::SIZE]; Day::create(&mut b, today, &[0; 32]).unwrap(); b });
-                    c.collect(amount, &mut Day::load(d).unwrap()).unwrap(); writeln!(out, "C {now} {root} {amount}").unwrap();
+                    c.collect(amount, Some(&mut Day::load(d).unwrap())).unwrap(); writeln!(out, "C {now} {root} {amount}").unwrap();
                 }
                 21..=23 => for (n, d) in days.iter_mut() {
                     match c.settle(&mut Day::load(d).unwrap()) { Ok(f) => writeln!(out, "T {n} {}", f as u8).unwrap(), Err(e) => { assert_eq!(e, Error::DayNotOver); writeln!(out, "T {n} -").unwrap() } }
