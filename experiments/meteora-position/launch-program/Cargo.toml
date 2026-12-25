@@ -9,8 +9,12 @@ crate-type = ["cdylib", "lib"]
 
 [dependencies]
 solana-program = "2.3"
+price-check = { path = "../../../crates/price-check" }
 
 [lints.rust]
 unexpected_cfgs = "allow"
+
+[profile.release]
+overflow-checks = true
 
 [workspace]

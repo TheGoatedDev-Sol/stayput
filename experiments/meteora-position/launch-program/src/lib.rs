@@ -2,6 +2,7 @@
 //! transaction that creates the coin, creates a Meteora pool with all the SOL and locks it for good.
 //!
 //! The coin does not exist until that transaction, so nobody can create its pool first.
+use price_check::{Check, Day};
 use solana_program::{
     account_info::AccountInfo, clock::Clock, declare_id, entrypoint, entrypoint::ProgramResult,
     instruction::{AccountMeta, Instruction}, program::invoke_signed, program_error::ProgramError, pubkey::Pubkey,
@@ -34,12 +35,19 @@ const WRONG_PRICE: u32 = 7;
 const NOT_LAUNCHED: u32 = 8;
 const TOO_LATE: u32 = 9;
 const TOO_EARLY: u32 = 10;
+const UNREADABLE_POOL: u32 = 11;
+const WRONG_DAY: u32 = 12;
+/// Errors from the price check logic start here.
+const LOGIC: u32 = 20;
+/// Placeholder. The real one would be a wallet that needs several people to sign.
+const PLATFORM: Pubkey = Pubkey::new_from_array(*b"stay put test platform address  ");
 
 type Res<T> = Result<T, ProgramError>;
+fn logic(e: price_check::Error) -> ProgramError { ProgramError::Custom(LOGIC + e as u32) }
 fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(ProgramError::Custom(code)) } }
 
-/// Layout: launched 0, team 1..33, id 33..41, end 41..49, total 49..57, team SOL 57..65.
-const LAUNCH_SIZE: usize = 65;
+/// Layout: launched 0, team 1..33, id 33..41, end 41..49, total 49..57, team SOL 57..65, pool 65..97, position 97..129.
+const LAUNCH_SIZE: usize = 129;
 /// Layout: SOL 0..8, handed out 8.
 const RECEIPT_SIZE: usize = 9;
 
@@ -84,7 +92,8 @@ fn close_to(used: u64, target: u64, slack: u64) -> bool { used <= target && targ
 entrypoint!(process);
 fn process(id: &Pubkey, a: &[AccountInfo], data: &[u8]) -> ProgramResult {
     let (tag, d) = data.split_first().ok_or(ProgramError::InvalidInstructionData)?;
-    match tag { 0 => open(id, a, d), 1 => buy(id, a, d), 2 => launch(id, a, d), 3 => hand_out(id, a), 4 => collect(id, a), 5 => refund(id, a), _ => Err(ProgramError::InvalidInstructionData) }
+    match tag { 0 => open(id, a, d), 1 => buy(id, a, d), 2 => launch(id, a, d), 3 => hand_out(id, a), 4 => record(id, a), 5 => refund(id, a),
+        6 => collect(id, a), 7 => settle(id, a), 8 => pay_out(id, a, d), _ => Err(ProgramError::InvalidInstructionData) }
 }
 fn derive(id: &Pubkey, kind: &[u8], launch: &Pubkey) -> (Pubkey, u8) { Pubkey::find_program_address(&[kind, launch.as_ref()], id) }
 fn ours(id: &Pubkey, launch: &AccountInfo) -> ProgramResult { need(launch.owner == id && launch.data_len() == LAUNCH_SIZE, WRONG_ACCOUNT) }
@@ -185,7 +194,19 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     // Lock it for good, and give back unused rent.
     let lock = [&[165u8, 176, 125, 6, 231, 171, 186, 213][..], liquidity].concat();
     call(damm::ID, vec![w(pool.key), w(position.key), r(nft_account.key), rs(&vk), r(events.key), r(&damm::ID)], lock, a, &[vs])?;
-    l.try_borrow_mut_data()?[0] = 1;
+    {
+        let mut x = l.try_borrow_mut_data()?;
+        x[0] = 1;
+        x[65..97].copy_from_slice(pool.key.as_ref());
+        x[97..129].copy_from_slice(position.key.as_ref());
+    }
+
+    // Start the price check at the price everyone paid, from the moment trading opens.
+    let check = a.get(20).ok_or(ProgramError::NotEnoughAccountKeys)?;
+    let (ck, cb) = derive(id, b"check", l.key);
+    need(*check.key == ck, WRONG_ACCOUNT)?;
+    create(&vk, vs, check, &[b"check", l.key.as_ref(), &[cb]], Check::SIZE, *id, a)?;
+    Check::create(&mut check.try_borrow_mut_data()?, now + TRADING_DELAY, root_price(pool)?).map_err(logic)?;
     pay(&vk, caller.key, vault.lamports(), a, &[vs])
 }
 
@@ -224,13 +245,110 @@ fn refund(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     pay(&vk, buyer.key, get(receipt, 0)?, a, &[&[b"vault", l.key.as_ref(), &[vb]]])
 }
 
-/// Anyone may call this. Accounts: launch, Meteora, then Meteora's `claim_position_fee` accounts.
-fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
-    let (l, rest) = a.split_first().ok_or(ProgramError::NotEnoughAccountKeys)?;
-    let claim = rest.get(1..16).ok_or(ProgramError::NotEnoughAccountKeys)?;
+/// Our check account for this launch.
+fn check_of(id: &Pubkey, l: &AccountInfo, check: &AccountInfo) -> ProgramResult {
+    need(check.owner == id && *check.key == derive(id, b"check", l.key).0, WRONG_ACCOUNT)
+}
+/// The live price, straight from Meteora's pool account. If the layout ever changes, the limits we set at launch
+/// won't be where we expect them, and the reading is refused instead of guessed.
+fn root_price(pool: &AccountInfo) -> Res<u128> {
+    need(*pool.owner == damm::ID, WRONG_ACCOUNT)?;
+    let d = pool.try_borrow_data()?;
+    let at = |i: usize| -> Res<u128> { Ok(u128::from_le_bytes(d.get(i..i + 16).ok_or(ProgramError::InvalidAccountData)?.try_into().unwrap())) };
+    need(d.get(..8) == Some(&[241, 154, 109, 4, 17, 177, 109, 188]) && at(424)? == MIN_SQRT_PRICE && at(440)? == MAX_SQRT_PRICE, UNREADABLE_POOL)?;
+    at(456)
+}
+fn take_reading(id: &Pubkey, l: &AccountInfo, check: &AccountInfo, pool: &AccountInfo) -> ProgramResult {
     ours(id, l)?;
+    check_of(id, l, check)?;
+    need(l.try_borrow_data()?[65..97] == pool.key.to_bytes(), WRONG_ACCOUNT)?;
+    let root = root_price(pool)?;
+    Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.record(Clock::get()?.unix_timestamp as u64, root).map_err(logic)
+}
+
+/// Records the price. Anyone may call this at any time. Accounts: launch, check, pool.
+fn record(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [l, check, pool, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    take_reading(id, l, check, pool)
+}
+
+/// Records the price, collects the pool's fees and books them at the right mark. Anyone may call this.
+/// Accounts: payer, launch, check, day, system, Meteora, then Meteora's `claim_position_fee` accounts.
+fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [payer, l, check, day, _, meteora, claim @ ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    let claim = claim.get(..15).ok_or(ProgramError::NotEnoughAccountKeys)?;
+    need(*meteora.key == damm::ID, WRONG_ACCOUNT)?;
+    take_reading(id, l, check, &claim[1])?;
+    // Only the position made at launch. A stranger could give the vault another, empty one, and collecting from
+    // that would lower the mark without collecting the real fees.
+    need(l.try_borrow_data()?[97..129] == claim[2].key.to_bytes(), WRONG_ACCOUNT)?;
     let ((vk, vb), mk) = (derive(id, b"vault", l.key), derive(id, b"mint", l.key).0);
     need(*claim[3].key == ata_of(&vk, &mk) && *claim[4].key == ata_of(&vk, &wsol::ID), WRONG_ACCOUNT)?;
+    let before = get(&claim[4], 64)?;
     let metas = claim.iter().map(|x| AccountMeta { pubkey: *x.key, is_signer: *x.key == vk, is_writable: x.is_writable }).collect();
-    call(damm::ID, metas, vec![180, 38, 154, 17, 133, 33, 162, 211], a, &[&[b"vault", l.key.as_ref(), &[vb]]])
+    call(damm::ID, metas, vec![180, 38, 154, 17, 133, 33, 162, 211], a, &[&[b"vault", l.key.as_ref(), &[vb]]])?;
+    // Only what this claim brought in. SOL sent to the account by strangers is ignored.
+    let received = get(&claim[4], 64)?.checked_sub(before).ok_or(ProgramError::ArithmeticOverflow)?;
+
+    let mut c = check.try_borrow_mut_data()?;
+    let mut c = Check::load(&mut c).map_err(logic)?;
+    if received == 0 { return c.collect(0, None).map_err(logic); }
+    let n = c.today().to_le_bytes();
+    let (key, bump) = Pubkey::find_program_address(&[b"day", l.key.as_ref(), &n], id);
+    need(*day.key == key, WRONG_DAY)?;
+    if day.owner != id {
+        if !payer.is_signer { return Err(ProgramError::MissingRequiredSignature); }
+        create(payer.key, &[], day, &[b"day", l.key.as_ref(), &n, &[bump]], Day::SIZE, *id, &[payer.clone(), day.clone()])?;
+        Day::create(&mut day.try_borrow_mut_data()?, c.today(), &payer.key.to_bytes()).map_err(logic)?;
+    }
+    c.collect(received, Some(&mut Day::load(&mut day.try_borrow_mut_data()?).map_err(logic)?)).map_err(logic)
+}
+
+/// Decides one day of fees as far as possible. Moves no money, it only changes who is owed what. Anyone may call this.
+/// Works without Meteora. Accounts: launch, check, day, whoever paid for the day's storage.
+fn settle(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [l, check, day, payer, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    ours(id, l)?;
+    check_of(id, l, check)?;
+    need(day.owner == id, WRONG_ACCOUNT)?;
+    let finished = {
+        let (mut c, mut d) = (check.try_borrow_mut_data()?, day.try_borrow_mut_data()?);
+        let (mut c, mut d) = (Check::load(&mut c).map_err(logic)?, Day::load(&mut d).map_err(logic)?);
+        let key = Pubkey::find_program_address(&[b"day", l.key.as_ref(), &d.day().to_le_bytes()], id).0;
+        need(*day.key == key && d.payer() == payer.key.to_bytes(), WRONG_ACCOUNT)?;
+        c.close_days(Clock::get()?.unix_timestamp as u64).map_err(logic)?;
+        c.settle(&mut d).map_err(logic)?
+    };
+    if finished {
+        // Nothing left in it, and a finished day can't get new fees, so it can never be needed again.
+        let rent = day.lamports();
+        **payer.try_borrow_mut_lamports()? = payer.lamports().checked_add(rent).ok_or(ProgramError::ArithmeticOverflow)?;
+        **day.try_borrow_mut_lamports()? = 0;
+        day.try_borrow_mut_data()?.fill(0);
+        day.assign(&system::ID);
+        day.resize(0)?;
+    }
+    Ok(())
+}
+
+/// Pays the team (0) or the platform (1) what it is owed. Anyone may call this, the destination is fixed.
+/// Accounts: caller, launch, check, vault, vault SOL, destination, destination owner, SOL mint, token, system,
+/// associated token program.
+fn pay_out(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
+    let [caller, l, check, vault, sol, to, to_owner, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    ours(id, l)?;
+    check_of(id, l, check)?;
+    let (vk, vb) = derive(id, b"vault", l.key);
+    let (owner, amount) = {
+        let mut c = check.try_borrow_mut_data()?;
+        let mut c = Check::load(&mut c).map_err(logic)?;
+        match d {
+            [0] => (Pubkey::new_from_array(l.try_borrow_data()?[1..33].try_into().unwrap()), c.take_team()),
+            [1] => (PLATFORM, c.take_platform()),
+            _ => return Err(ProgramError::InvalidInstructionData),
+        }
+    };
+    need(*vault.key == vk && *sol.key == ata_of(&vk, &wsol::ID) && *to_owner.key == owner && *to.key == ata_of(&owner, &wsol::ID), WRONG_ACCOUNT)?;
+    create_ata(caller.key, to.key, &owner, &wsol::ID, a)?;
+    call(token::ID, vec![w(sol.key), w(to.key), rs(&vk)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, &[&[b"vault", l.key.as_ref(), &[vb]]])
 }
