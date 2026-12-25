@@ -148,5 +148,6 @@ Once a window opens, that coin's rules are final. No one can change them, includ
 - Improvements go into a new version at a new address. Only coins created after that use it.
 - Each coin page shows which version the coin runs on, so anyone can check that it is locked.
 
-The cost is that a bug can't be fixed for coins already on that version. That makes testing and an outside
-audit essential before a version is locked.
+The cost is that a bug can't be fixed for coins already on that version. [Keeping the money safe](verification.md)
+covers how that risk is handled. If coins trade in another company's pool, that pool's rules are outside this
+promise. See [Trading pool](pool.md).

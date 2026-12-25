@@ -107,7 +107,7 @@ and [`research/attacks.py`](../research/attacks.py).
 
 ## Still to do
 
-- Choose between our own pool program and an existing one. The design needs hooks into every trade, which
-  most existing pools don't offer.
+- Settle the pool. This page describes the version that runs on every trade, which needs our own pool.
+  [Trading pool](pool.md) covers a once-a-minute version that works on Meteora.
 - Simulate real holders reacting to a propped-up price.
 - Outside audit, with this check as the main focus.

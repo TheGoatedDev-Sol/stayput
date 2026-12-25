@@ -27,8 +27,9 @@ and the second chances help, but some good teams will forfeit fees.
 
 ## Technical
 
-- **Price check:** every payout depends on it, which makes it the most sensitive part of the program. It
-  needs its own pool program or hooks into every trade.
+- **Price check:** every payout depends on it, which makes it the most sensitive part of the program.
+- **Relying on Meteora:** if coins trade there, Meteora could change fees, disable a pool or upgrade its
+  program. See [Trading pool](pool.md).
 - **Locked programs can't be fixed.** Nobody can change the rules on a live coin, and nobody can repair a bug
   in one either.
 - **Proofs cover the model, not the code.** A Solana program still needs tests and an outside audit.
