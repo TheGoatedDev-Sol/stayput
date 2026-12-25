@@ -8,7 +8,7 @@
 | Team dumps a hidden bag right at launch | All opening SOL is in the pool, so this always loses money | None, unless later buyers push the price up first |
 | Small launches with few buyers | The coin page shows how supply is spread | One wallet can hold more than 2%, and a small pool is cheaper to manipulate |
 | Rush in the last minutes of the window | The price is the same for everyone at any time | The cap is highest at the end, so people who aren't watching may miss their chance to top up |
-| Team buys through many wallets in the opening | Wallet cap and linked wallets shown | Careful teams can avoid detection, and the lock only covers wallets we know about |
+| Team buys through many wallets in the opening | Wallet cap, public buys and holder maps | Careful teams can avoid detection, and the lock only covers wallets we know about |
 | Team declares 0% but holds a hidden bag | The coin page shows 0% declared | Nothing forces a team to declare what it holds |
 | Team props up the price to release fees | Only time above the line counts, and a strike means three good days in a row | Works if few holders sell into it. See [Price check](price-check.md) |
 | Team wash-trades to weaken the check | Each fee is judged on its own price | None known |
@@ -29,6 +29,8 @@ and the second chances help, but some good teams will forfeit fees.
 
 - **Price check:** every payout depends on it, which makes it the most sensitive part of the program. It
   needs its own pool program or hooks into every trade.
+- **Locked programs can't be fixed.** Nobody can change the rules on a live coin, and nobody can repair a bug
+  in one either.
 - **Proofs cover the model, not the code.** A Solana program still needs tests and an outside audit.
 
 ## Legal

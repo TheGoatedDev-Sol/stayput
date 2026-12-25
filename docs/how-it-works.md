@@ -32,8 +32,8 @@ people join, so anyone can top back up to 2%.
 - The cap is checked once, when someone buys. The total only goes up, so a buy inside the cap can never
   end up over it, and nothing has to be sent back.
 - Under 50 SOL, a wallet can hold more than 2%. The coin page shows how supply is spread.
-- Wallets that look linked are shown as a public warning. They are not blocked, because detection makes
-  mistakes.
+- Using several wallets is allowed and can't be prevented. What matters is that buyers can see it. See
+  [Linked wallets](#linked-wallets).
 - The team's public wallet is separate. It can have in up to 40% of the total so far, which is 20% of
   supply, so it can only buy once others have.
 
@@ -49,6 +49,18 @@ While the window is open, the coin page shows each buyer:
 These are estimates until the window closes. The page should also explain that a falling share isn't a loss:
 2 SOL is 2% of a coin starting at 100 SOL, or 1% of one starting at 200 SOL. Either way it is worth 2 SOL at
 the opening price.
+
+### Linked wallets
+
+Linked wallets are shown, never blocked. Detection makes mistakes, and plenty of people use more than one wallet.
+
+| When | What buyers see |
+|---|---|
+| During the window | Every buy and wallet, plus a simple check for wallets funded by the same source |
+| After launch | A holder map from an existing service such as Bubblemaps or InsightX |
+
+Both services look coins up by token address, so they fit once tokens are in wallets. During the window
+buyers don't hold the token yet, so Stay Put needs its own basic check from the public list of buys.
 
 ### Optional minimum
 
@@ -128,7 +140,13 @@ Forfeited fees are split among wallets that still hold when the payout triggers.
 - The liquidity pool and known team or linked wallets are excluded.
 - Splitting tokens across wallets never pays more.
 
-## Fixed at launch
+## Rules never change
 
-The cutoff, strikes and hold length can change for future launches. They can never change for a coin
-that is already live.
+Once a window opens, that coin's rules are final. No one can change them, including Stay Put.
+
+- Each version of the program is published with its upgrade authority removed, which on Solana is permanent.
+- Improvements go into a new version at a new address. Only coins created after that use it.
+- Each coin page shows which version the coin runs on, so anyone can check that it is locked.
+
+The cost is that a bug can't be fixed for coins already on that version. That makes testing and an outside
+audit essential before a version is locked.
