@@ -46,7 +46,7 @@ That shows the rest were inactive, not that each was a scam.
 - **Slow rugs are mostly untested.** Only 4 of the 12 crashes came after the first day, and 6 of the 12
   coins later recovered to at least half of their first-day price.
 - It covers trading after graduation only. It does not test the
-  sale, team bag, check-ins or holder payouts.
+  opening, team bag, check-ins or holder payouts.
 - Teams would behave differently under these rules.
 
 ## Running it

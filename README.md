@@ -10,10 +10,11 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
 
 ## How it works
 
-1. **One price for everyone.** Each coin opens with a 48-hour sale. No sniping, no cheaper early price.
+1. **One price for everyone.** Each coin starts with a 48-hour opening. No sniping, no cheaper early price.
+   All the SOL people spend goes into the trading pool and stays there. The team never receives it.
    If it misses its minimum, everyone is refunded.
 2. **The team can buy, but it's public and locked.** Teams can buy anywhere from 0% to 20% of supply,
-   in the same sale at the same price. They choose the lock length, at least 30 days. After that it
+   in the same opening at the same price. They choose the lock length, at least 30 days. After that it
    releases slowly, at most 2% of the bag per good day.
 3. **Fees are held back.** Half of the team's fees are checked after 24 hours, half after 7 days.
    They are released if the price is still at least 50% of what it was when the fees were earned.

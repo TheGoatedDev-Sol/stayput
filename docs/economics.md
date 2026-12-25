@@ -23,11 +23,11 @@ These are worked examples, not forecasts.
 - It can show buyers that its bag and its fees are locked.
 - It can own up to 20% of supply openly, or none, with the same fee share either way.
 
-The trade-off is slower money, and none of it if the coin collapses.
+The trade-off: no cash from the opening, slower fees, and none of the locked fees if the coin collapses.
 
 ## Why someone would buy here
 
-- Everyone, including the team, pays the same launch price.
+- Everyone, including the team, pays the same opening price.
 - The team's public bag is visible, can't be sold for at least 30 days, and then releases slowly.
 - Holders receive the fees a team forfeits.
 

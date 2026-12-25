@@ -18,7 +18,9 @@ lake build
 | The daily half settles by day 5 and the held half by day 11 | `Vault.lean` | `daily_half_settles_by_day_5`, `held_half_settles_by_day_11` |
 | Payouts can't exceed the pot; rounding dust is at most 1 lamport per holder | `ProRata.lean` | `never_overpays`, `dust_at_most_one_each` |
 | Splitting a bag across wallets never pays more | `ProRata.lean` | `splitting_wallets_never_helps` |
-| The one-price sale can't oversell; a failed sale refunds in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
+| The one-price opening can't oversell; a failed opening refunds in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
+| Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
+| If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
 | Release is slow (at most 2% of the bag per good day), pauses on bad days, and does finish | `TeamLock.lean` | `release_is_slow`, `bad_day_pauses`, `fully_unlocks` |
 
