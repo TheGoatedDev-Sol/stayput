@@ -23,8 +23,9 @@ theorem one_honest_reading_is_enough (line p : Nat) (s : Slot) (h : p ∈ s) (lo
     simp only [slotGood, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hb
     have := hb.2 p h; omega
 
-/-- With one honest reading in every slot, a coin that stays below the line can't be made to look good.
-It doesn't matter how many spikes there are, how high they go or how they are timed. -/
+/-- If every slot has one reading that saw a price below the line, the day has no good slots at all.
+It doesn't matter how many spikes there are, how high they go or how they are timed. What this can't
+rule out is a cheater holding the price up at the very moment every honest reading lands. -/
 theorem spikes_count_nothing (line : Nat) (day : List Slot) (honest : ∀ s ∈ day, ∃ p ∈ s, p < line) :
     goodSlots line day = 0 := by
   unfold goodSlots
@@ -45,53 +46,63 @@ theorem one_dip_costs_at_most_one_slot (line dip : Nat) (before after : List Slo
   split <;> split <;> omega
 
 /-! ## Marks
-A slot's own price is its lowest reading. Fees are marked at the highest slot price since the last collection.
-The slot still in progress doesn't count yet, because an honest reading may still come. -/
+A slot's own price is its lowest reading. Fees are marked at the second-highest slot price since the last
+collection, so no single slot can decide it. The slot still in progress doesn't count yet. -/
 
-/-- `low` is the lowest reading of a slot. -/
-def isLow (low : Nat) (s : Slot) : Prop := low ∈ s ∧ ∀ p ∈ s, low ≤ p
+/-- Keeps the highest and second-highest slot, exactly as the program does. -/
+def topTwo (t : Nat × Nat) (low : Nat) : Nat × Nat :=
+  if t.1 ≤ low then (low, t.1) else (t.1, max t.2 low)
 
-def markOf (start : Nat) (lows : List Nat) : Nat := lows.foldl max start
+def markOf (lows : List Nat) : Nat := (lows.foldl topTwo (0, 0)).2
 
-theorem mark_at_least_start (start : Nat) (ps : List Nat) : start ≤ markOf start ps := by
-  induction ps generalizing start with
-  | nil => exact Nat.le_refl _
-  | cons p ps ih => exact Nat.le_trans (Nat.le_max_left start p) (ih (max start p))
+theorem top_two_counts (v : Nat) (lows : List Nat) : ∀ (t : Nat × Nat) (c : Nat),
+    (v ≤ t.1 ↔ 1 ≤ c) → (v ≤ t.2 ↔ 2 ≤ c) →
+    (v ≤ (lows.foldl topTwo t).2 ↔ 2 ≤ c + lows.countP (v ≤ ·)) := by
+  induction lows with
+  | nil => intro t c _ h2; simpa using h2
+  | cons low lows ih =>
+    intro t c h1 h2
+    rw [List.foldl_cons, List.countP_cons]
+    have key := ih (topTwo t low) (c + if v ≤ low then 1 else 0)
+      (by unfold topTwo; split <;> split <;> simp only <;> omega)
+      (by unfold topTwo; split <;> split <;> simp only <;> omega)
+    rw [key]
+    simp only [decide_eq_true_eq]
+    omega
 
-theorem mark_at_least_every_slot (start : Nat) (lows : List Nat) (p : Nat) (h : p ∈ lows) :
-    p ≤ markOf start lows := by
-  induction lows generalizing start with
-  | nil => cases h
-  | cons q ps ih =>
-    cases h with
-    | head => exact Nat.le_trans (Nat.le_max_right start p) (mark_at_least_start _ ps)
-    | tail _ h => exact ih (max start q) h
+/-- The mark is at least `v` exactly when at least two slots were. -/
+theorem mark_needs_two_slots (v : Nat) (hv : 0 < v) (lows : List Nat) :
+    v ≤ markOf lows ↔ 2 ≤ lows.countP (v ≤ ·) := by
+  have := top_two_counts v lows (0, 0) 0 (by simp only; omega) (by simp only; omega)
+  simpa [markOf] using this
 
-theorem mark_at_most (start top : Nat) (lows : List Nat) (h0 : start ≤ top) (h : ∀ p ∈ lows, p ≤ top) :
-    markOf start lows ≤ top := by
-  induction lows generalizing start with
-  | nil => exact h0
-  | cons q ps ih =>
-    exact ih (max start q) (Nat.max_le.mpr ⟨h0, h q (List.mem_cons_self ..)⟩)
-      (fun p hp => h p (List.mem_cons_of_mem _ hp))
+/-- One faked, blocked or missed slot can't raise the mark above what the other slots reached. -/
+theorem one_slot_cannot_raise_the_mark (top fake : Nat) (before after : List Nat)
+    (normal : ∀ p ∈ before ++ after, p ≤ top) : markOf (before ++ fake :: after) ≤ top := by
+  apply Nat.le_of_not_lt
+  intro h
+  have h2 := (mark_needs_two_slots (top + 1) (by omega) _).mp h
+  have zero : ∀ l : List Nat, (∀ p ∈ l, p ≤ top) → l.countP (top + 1 ≤ ·) = 0 := by
+    intro l hl
+    rw [List.countP_eq_zero]
+    intro p hp
+    have := hl p hp
+    simp only [decide_eq_true_eq]; omega
+  have hb := zero before fun p hp => normal p (List.mem_append_left _ hp)
+  have ha := zero after fun p hp => normal p (List.mem_append_right _ hp)
+  simp only [List.countP_append, List.countP_cons, hb, ha] at h2
+  split at h2 <;> omega
 
-/-- A spike can't raise the mark: with one honest reading in every slot, the mark is at most the highest
-honest reading (or the mark it started from). -/
-theorem spike_cannot_raise_the_mark (start top : Nat) (slots : List (Nat × Slot))
-    (lows : ∀ x ∈ slots, isLow x.1 x.2) (honest : ∀ x ∈ slots, ∃ p ∈ x.2, p ≤ top) (h0 : start ≤ top) :
-    markOf start (slots.map Prod.fst) ≤ top := by
-  apply mark_at_most _ _ _ h0
-  intro p hp
-  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
-  obtain ⟨q, hq, hle⟩ := honest x hx
-  exact Nat.le_trans ((lows x hx).2 q hq) hle
-
-/-- One dip can't lower the mark: if any slot since the last collection was never below `price`,
-the mark is at least `price`. To lower it, someone has to push the price down in every slot. -/
-theorem one_dip_cannot_lower_the_mark (start price low : Nat) (s : Slot) (slots : List (Nat × Slot))
-    (hx : (low, s) ∈ slots) (hl : isLow low s) (high : ∀ p ∈ s, price ≤ p) :
-    price ≤ markOf start (slots.map Prod.fst) :=
-  Nat.le_trans (high low hl.1) (mark_at_least_every_slot _ _ low (List.mem_map.mpr ⟨(low, s), hx, rfl⟩))
+/-- To push the mark below `price`, all but one of the slots since the last collection must be below it.
+The program needs 30 recorded slots before a collection (or a whole day), so that is at least 29 dips. -/
+theorem lowering_the_mark_takes_all_but_one (price : Nat) (hp : 0 < price) (lows : List Nat)
+    (h : markOf lows < price) : lows.length ≤ lows.countP (· < price) + 1 := by
+  have h1 : ¬ 2 ≤ lows.countP (price ≤ ·) := fun h2 => by
+    have := (mark_needs_two_slots price hp lows).mpr h2; omega
+  have h3 := List.length_eq_countP_add_countP (price ≤ ·) (l := lows)
+  have h4 : lows.countP (fun a => decide ¬ (decide (price ≤ a) = true)) = lows.countP (· < price) := by
+    congr 1; funext a; simp
+  omega
 
 /-! ## One number per day -/
 

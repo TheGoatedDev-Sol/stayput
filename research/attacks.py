@@ -38,8 +38,8 @@ if __name__=="__main__":
         for s in(0,.01,.02,.03,.05):
             c,n=hold(q,4,s); print(f"   price at {q:.0%} of mark, {s:.0%} of supply sells into it: capital ${c:>8,.0f}, net cost ${n:>7,.0f}  {'pays' if n<7000 else 'loses'}")
     print("4. Lowest possible price: every handed-out token sold back ->",f"{(L0/(2*L0))**2:.0%} of the opening price")
-    print("5. On Meteora: each two-minute slot counts at its lowest recorded price. With one honest reading in every slot,")
-    print("   spikes do nothing (proven). With NO honest reading at all, a cheater needs one spike in each of 360 slots.")
+    print("5. On Meteora: each two-minute slot counts at its lowest recorded price. If a reading in every slot sees the normal")
+    print("   price, spikes do nothing (proven). With NO honest reading at all, a cheater needs one spike in each of 360 slots.")
     print("   Cost of faking one day, $7,000 at stake. The team gets 1.00 of every 1.50 in fees back if it wins:")
     n=360
     for q in(.1,.25,.4,.45,.49):
@@ -48,7 +48,10 @@ if __name__=="__main__":
     print("   Cost of failing a healthy coin with one dip per slot, per day (an honest recorder doesn't stop dips):")
     for q in(.55,.75,1):
         c=2*FEE*(sol(q*4*OPEN)-sol(2*OPEN))*n; print(f"   price at {q:.0%} of mark: ${c:>8,.0f}")
-    print("6. Raising the mark so an honest team fails. One 2.2x spike in a slot nobody else recorded:")
-    cap=sqrt(2.2)-1; c=2*FEE*cap; print(f"   costs {c:.2%} of the pool's SOL, and affects every fee not collected yet")
-    for h in(.05,.1,.25): print(f"   a holder due {h:.0%} of payouts profits if uncollected volume is above {(c/h-TEAM*2*cap)/TEAM:.0f}x the pool")
+    print("6. Moving the mark. It is the second-highest slot since the last collection, about an hour (30 slots) earlier.")
+    up=2*FEE*(sqrt(2.2)-1); down=2*FEE*(1-sqrt(.27))
+    print(f"   Raising it so an honest team fails: two 2.2x spikes no reading contradicts, {2*up:.1%} of the pool's SOL per hour")
+    for h in(.05,.1,.25): print(f"      a holder due {h:.0%} of payouts profits if that hour's volume is above {(2*up/h-2*up*TEAM/FEE)/TEAM:.0f}x the pool")
+    print(f"   Lowering it so a dishonest team passes: 29 dips to 27%, {29*down:.0%} of the pool's SOL per hour, {29*down*(1-TEAM/FEE):.0%} after its own share")
+    print(f"      only worth it if that hour's volume is above {29*down*(1-TEAM/FEE)/TEAM:.0f}x the pool")
     print(f"   Recording once a minute: {1440*5000/1e9:.4f} SOL per coin per day in base network fees")

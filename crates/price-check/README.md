@@ -10,5 +10,5 @@ python cross_check.py < runs.txt                                   # a separate,
 cd ../../proofs && lake env lean --run CrossCheck.lean < ../crates/price-check/runs.txt   # the proven rule
 ```
 
-On 25 December 2026 all three agreed on about 461,000 steps and 7,200 decisions. We also planted 28 bugs one at a time, and
+On 25 December 2026 all three agreed on about 415,000 steps and 7,200 decisions. We also planted 38 bugs one at a time, and
 the tests and cross-check caught every one, while an unmodified copy passed.

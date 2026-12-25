@@ -278,7 +278,8 @@ fn record(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.record(now()?, root).map_err(logic)
 }
 
-/// Records the price (if it can be read), collects the pool's fees and books them at the right mark. Anyone may call this.
+/// Records the price (if it can be read), collects the pool's fees and books them at the right mark. Anyone may call this,
+/// about once an hour. An earlier try fails as a whole, so its reading is lost too: use `record` in between.
 /// Accounts: payer, launch, check, day, system, Meteora, then Meteora's `claim_position_fee` accounts.
 fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     let [payer, l, check, day, _, meteora, claim @ ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
@@ -309,7 +310,7 @@ fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
 
     let mut c = check.try_borrow_mut_data()?;
     let mut c = Check::load(&mut c).map_err(logic)?;
-    if received == 0 { return c.collect(0, None).map_err(logic); }
+    if received == 0 { return c.collect(now()?, 0, None).map_err(logic); }
     let n = c.today().to_le_bytes();
     let (key, bump) = Pubkey::find_program_address(&[b"day", l.key.as_ref(), &n], id);
     need(*day.key == key, WRONG_DAY)?;
@@ -318,7 +319,7 @@ fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
         create(payer.key, &[], day, &[b"day", l.key.as_ref(), &n, &[bump]], Day::SIZE, *id, &[payer.clone(), day.clone()])?;
         Day::create(&mut day.try_borrow_mut_data()?, c.today(), &payer.key.to_bytes()).map_err(logic)?;
     }
-    c.collect(received, Some(&mut Day::load(&mut day.try_borrow_mut_data()?).map_err(logic)?)).map_err(logic)
+    c.collect(now()?, received, Some(&mut Day::load(&mut day.try_borrow_mut_data()?).map_err(logic)?)).map_err(logic)
 }
 
 /// Decides one day of fees as far as possible. Moves no money, it only changes who is owed what. Anyone may call this.

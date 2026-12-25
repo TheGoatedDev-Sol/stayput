@@ -20,10 +20,11 @@ impl Coin {
     }
     fn c(&mut self) -> Check<'_> { Check::load(&mut self.check).unwrap() }
     fn read(&mut self, root: u128) { let n = self.now; self.c().record(n, root).unwrap(); }
-    fn collect(&mut self, amount: u64) {
-        let today = self.c().today();
+    fn collect(&mut self, amount: u64) { self.try_collect(amount).unwrap() }
+    fn try_collect(&mut self, amount: u64) -> Res<()> {
+        let now = self.now; let today = self.c().today();
         while self.days.len() as u64 <= today { let mut d = vec![0; Day::SIZE]; Day::create(&mut d, self.days.len() as u64, &[7; 32]).unwrap(); self.days.push(d); }
-        Check::load(&mut self.check).unwrap().collect(amount, Some(&mut Day::load(&mut self.days[today as usize]).unwrap())).unwrap();
+        Check::load(&mut self.check).unwrap().collect(now, amount, Some(&mut Day::load(&mut self.days[today as usize]).unwrap()))
     }
     /// `hours` at one price, read every 60 seconds, so two readings a slot.
     fn hold(&mut self, hours: u64, root: u128) { for _ in 0..hours * 60 { self.now += 60; self.read(root); } }
@@ -82,20 +83,38 @@ fn one_honest_reading_per_slot_beats_any_spikes() {
     }
     c.now += 1; c.read(at(3, 10));
     assert!(!good_day(c.c().past(0), 24) && !good_day(c.c().past(1), 24));
-    assert_eq!(c.c().mark(), 24);
+    assert_eq!(c.c().mark(), 10);                                                                      // the spikes didn't reach the mark either
 }
 #[test]
-fn a_spike_cannot_raise_the_mark() {
-    let mut c = Coin::new(); c.hold(1, ROOT);
-    c.read(ROOT * 3); assert_eq!(c.c().mark(), 24); c.collect(600); assert_eq!(c.c().mark(), 24);     // spike and collect at once
-    c.now += 60; c.read(ROOT); c.now += 60; c.read(ROOT); assert_eq!(c.c().mark(), 24);                // and it doesn't linger
+fn one_slot_cannot_raise_the_mark() {
+    // The only reading in one slot lands exactly while a cheater holds the price up.
+    let mut c = Coin::new(); c.hold(1, ROOT); c.now += 120; c.read(ROOT * 9); c.now += 120; c.read(ROOT);
+    assert_eq!(c.c().mark(), 24); c.collect(600);
+    c.hold(2, ROOT); assert_eq!(c.c().mark(), 24);                                                     // and it doesn't linger
+    c.now += 120; c.read(ROOT * 2); c.now += 120; c.read(ROOT * 3); c.now += 120; c.read(ROOT); assert_eq!(c.c().mark(), 40);   // two slots do
 }
 #[test]
 fn one_dip_cannot_lower_the_mark() {
-    let mut c = Coin::new(); for _ in 0..4 { c.now += 60; c.read(ROOT * 2); }                          // two slots at 4x the price
-    assert_eq!(c.c().mark(), 40); c.collect(600);
-    c.now += 60; c.read(at(1, 3)); c.now += 60; c.read(at(1, 3)); assert_eq!(c.c().mark(), 40);
-    c.collect(600); c.now += 120; c.read(at(1, 3)); assert_eq!(c.c().mark(), 12);
+    // Dip, collect, collect again. The second collection has to wait until 30 more slots were recorded.
+    let mut c = Coin::new(); c.hold(1, ROOT * 2); c.now += 120; c.read(at(1, 3)); c.now += 120; c.read(ROOT * 2); c.collect(600);
+    assert_eq!(c.try_collect(600), Err(Error::TooSoon));
+    for slot in 1..30 { c.now += 120; c.read(if slot < 29 { at(1, 3) } else { ROOT * 2 }); assert_eq!(c.try_collect(600), Err(Error::TooSoon), "{slot}"); }
+    c.now += 120; c.read(ROOT * 2); assert_eq!(c.c().mark(), 40); c.collect(600);                       // 28 dips weren't enough
+    assert_eq!((c.money().0, c.days[0][48 + 40 * 8] as u64 + 256 * c.days[0][49 + 40 * 8] as u64), (1_000, 1_000));
+}
+#[test]
+fn a_fast_start_is_marked_at_its_high_price() {
+    let mut c = Coin::new(); c.now += 10; c.read(ROOT * 3); let early = c.now;
+    while c.now < OPEN + 3_600 { assert_eq!(c.try_collect(5), Err(Error::TooSoon)); c.now += 10; c.read(if c.now < early + 600 { ROOT * 3 } else { at(1, 2) }); }
+    assert_eq!(c.c().mark(), 50); c.collect(600);
+}
+#[test]
+fn silence_never_blocks_collecting_for_good() {
+    let mut c = Coin::new(); c.now += 120; c.read(ROOT * 9); c.now += 120; c.read(ROOT); let n = OPEN + 86_400;
+    assert_eq!(c.c().collect(n - 1, 0, None), Err(Error::TooSoon)); assert_eq!(c.c().mark(), 24);       // one slot isn't enough to move it
+    c.c().collect(n, 0, None).unwrap(); assert_eq!(c.c().collect(n + 86_399, 0, None), Err(Error::TooSoon));
+    c.c().collect(n + 86_400, 0, None).unwrap(); assert_eq!(c.c().mark(), 24);
+    assert_eq!(c.c().collect(n, 0, None), Err(Error::TooSoon));                                       // an older clock doesn't help
 }
 #[test]
 fn gaps_and_silence_count_as_bad() {
@@ -107,15 +126,10 @@ fn gaps_and_silence_count_as_bad() {
     c.c().close_days(n + 1).unwrap(); c.settle(0).unwrap(); assert_eq!(c.money(), (250, 0, 250, 100));
 }
 #[test]
-fn marks_use_the_highest_slot_since_collecting() {
-    let mut c = Coin::new(); c.now += 1; c.read(ROOT * 2); c.now += 120; c.read(at(1, 3)); c.now += 120; c.read(at(1, 3));
-    assert_eq!(c.c().mark(), 40); c.collect(600); assert!(c.c().mark() < 24);
-}
-#[test]
 fn collecting_needs_the_right_day() {
     let mut c = Coin::new(); c.hold(25, ROOT); let mut old = vec![0; Day::SIZE]; let mut old = Day::create(&mut old, 0, &[0; 32]).unwrap();
-    assert_eq!(c.c().collect(5, Some(&mut old)), Err(Error::BadAccount)); assert_eq!(c.c().collect(5, None), Err(Error::BadAccount));
-    assert_eq!(c.c().collect(0, None), Ok(())); assert_eq!(c.money(), (0, 0, 0, 0));
+    let n = c.now; assert_eq!(c.c().collect(n, 5, Some(&mut old)), Err(Error::BadAccount)); assert_eq!(c.c().collect(n, 5, None), Err(Error::BadAccount));
+    assert_eq!(c.c().collect(n, 0, None), Ok(())); assert_eq!(c.money(), (0, 0, 0, 0));
 }
 #[test]
 fn clock_going_backwards_changes_no_finished_slot() {
@@ -169,7 +183,18 @@ fn old_timestamps_add_nothing_to_the_next_day() {
     c.now = OPEN + 2 * 86_400; c.read(ROOT); assert_eq!(c.c().past(1), 0);                            // 359 slots, one short
 }
 #[test]
-fn collecting_nothing_still_moves_the_mark_on() {
-    let mut c = Coin::new(); c.read(ROOT * 2); c.now += 120; c.read(ROOT); c.now += 120; c.read(ROOT);
-    assert_eq!(c.c().mark(), 40); c.c().collect(0, None).unwrap(); assert_eq!(c.c().mark(), 24);
+fn collecting_nothing_still_starts_a_new_period() {
+    let mut c = Coin::new(); c.hold(1, ROOT * 2); c.now += 120; c.read(ROOT); assert_eq!(c.c().mark(), 40); let n = c.now;
+    c.c().collect(n, 0, None).unwrap(); c.hold(2, ROOT); assert_eq!(c.c().mark(), 24);
+}
+#[test]
+fn waiting_many_hours_to_collect_is_fine() {
+    let mut c = Coin::new(); c.hold(9, ROOT * 2); assert_eq!(c.c().mark(), 40); c.collect(600);         // 270 slots, more than one byte holds
+}
+#[test]
+fn an_older_clock_cannot_shorten_the_wait() {
+    let mut c = Coin::new(); c.hold(2, ROOT); let n = c.now; c.c().collect(n, 0, None).unwrap();
+    c.hold(2, ROOT); c.c().collect(n - 5_000, 0, None).unwrap();                                       // enough slots, but the clock went back
+    assert_eq!(c.c().collect(n - 5_000 + 86_400, 0, None), Err(Error::TooSoon));
+    c.c().collect(n + 86_400, 0, None).unwrap();
 }

@@ -28,9 +28,9 @@ lake build
 | The team's public wallet never gets over 20% of supply | `Window.lean` | `team_never_over_20_percent` |
 | Launching and emergency refunds never overlap, and one of them is always possible after the window | `Refund.lean` | `launch_and_refund_never_overlap`, `always_a_way_forward` |
 | Refunds are covered in full, in any order | `Refund.lean` | `refund_always_covered` |
-| Price spikes count for nothing if someone else records a normal price in the same two-minute slot | `Recorder.lean` | `spikes_count_nothing` |
+| Price spikes count for nothing if another reading in the same two-minute slot sees a normal price | `Recorder.lean` | `spikes_count_nothing` |
 | Extra readings can't count more than the day's own slots, and one low reading costs at most one slot | `Recorder.lean` | `never_more_than_the_day`, `one_dip_costs_at_most_one_slot` |
-| With an honest reading in every slot, a spike can't raise a fee's mark, and one dip can't lower it | `Recorder.lean` | `spike_cannot_raise_the_mark`, `one_dip_cannot_lower_the_mark` |
+| No single slot can raise a fee's mark, and lowering it takes a dip in all but one of the slots since the last collection | `Recorder.lean` | `one_slot_cannot_raise_the_mark`, `lowering_the_mark_takes_all_but_one` |
 | Price bands are never stricter than 50% or looser than about 46% | `Recorder.lean` | `half_price_always_passes`, `passing_price_is_above_46_percent`, `cut_points_are_exact` |
 | Every fee is decided within 13 checks, and later days never change the decision (for the 1,024 days the program remembers) | `Recorder.lean` | `thirteen_days_always_decide`, `decision_is_final` |
 | Every lamport collected is pending, or owed to the team, holders or platform | `Recorder.lean` | `no_lamport_lost_or_created` |

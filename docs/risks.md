@@ -14,7 +14,7 @@
 | Team buys through many wallets in the opening | Wallet cap, public buys and holder maps | Careful teams can avoid detection, and the lock only covers wallets we know about |
 | Team declares 0% but holds a hidden bag | The coin page shows 0% declared | Nothing forces a team to declare what it holds |
 | Team props up the price to release fees | Only time above the line counts, and a strike means three good days in a row | Works if few holders sell into it. See [Price check](price-check.md) |
-| Someone spikes the price so an honest team loses its fees | One honest reading in the same two minutes cancels it | A slot nobody else recorded |
+| Someone spikes the price so an honest team loses its fees | One slot is never enough to raise a fee's mark | Two slots in an hour where no reading shows the normal price |
 | Team wash-trades to weaken the check | Each fee is judged on its own price | None known |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |

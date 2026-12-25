@@ -43,7 +43,7 @@ async function main() {
   check("nobody can trade one second before the 10 minutes are up, but coins can already be handed out", /PoolDisabled/.test(e), e || "it went through");
   setTime(launched + DELAY); await l.trade(trader, 10 * SOL);
   await rejected("a stranger can't redirect the fees", [l.collectIx(thief, { coins: ata(l.mint, thief.publicKey), sol: ata(WSOL, thief.publicKey) })], [thief], CODE.account);
-  await send([l.collectIx(thief)], [thief]); const fees = await balance(l.sol) - had;
+  setTime(now() + 86400); await send([l.collectIx(thief)], [thief]); const fees = await balance(l.sol) - had;
   check("trading opens at exactly 10 minutes, and our program collects its 1.20%", fees <= 120_000_000n && fees >= 119_999_998n, `${Number(fees) / SOL} SOL from a 10 SOL buy`);
 
   console.log("-- Very small and very large launches");

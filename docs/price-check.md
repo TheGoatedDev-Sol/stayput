@@ -41,11 +41,12 @@ pool's price. The day is cut into 720 slots of two minutes, and 360 good slots m
 
 | Rule | Why |
 |---|---|
-| A slot counts at the **lowest** price anyone recorded in it | One honest reading cancels every spike in that slot, however it is timed |
+| A slot counts at the **lowest** price anyone recorded in it | One reading that sees the normal price cancels every spike in that slot |
 | A slot nobody recorded counts as **not good** | A team can't avoid strikes by stopping its recorder during a crash |
-| Fees are marked at the **highest finished slot** since they were last collected | A single spike or dip can't move the mark, because the lowest price counts within a slot and the highest between slots |
+| Fees are marked at the **second-highest slot** since they were last collected | One faked, blocked or missed slot can't raise the mark. Lowering it takes a dip in all but one |
+| Fees can be collected only after **30 recorded slots**, about an hour, or after a full day | Otherwise a team could dip the price once and collect, or collect before a fast start shows up in the mark |
 | Anyone can close a finished day 10 minutes after it ends | It works even if the pool can't be read any more |
-| Five days with too few readings send the fees to holders | Money can't get stuck |
+| Five days with too few readings send the fees to holders | Money already collected can't get stuck |
 | Fees nobody settles for about 2.8 years go to holders | The program keeps 1,024 days of history |
 
 Day 1 starts when trading opens. Each day ends as one number, the highest price band where the coin spent at least 360
@@ -53,31 +54,39 @@ slots at or above it. That number answers the question for every fee at once.
 
 ### It depends on honest recording
 
-Stay Put would run a recorder, and teams and holders should run their own. It costs about 0.007 SOL per coin per day.
+Stay Put would run a recorder, and teams and holders should run their own. A good recorder:
+
+- Reads **at least once a minute**. Reading every two minutes would skip slots.
+- Uses **unpredictable times**, several senders and priority fees, so it is hard to block or to trade around.
+- Collects the fees about once an hour.
+
+One reading a minute costs about 0.007 SOL per coin per day in base network fees, before any priority fees.
 
 | If this happens | Result |
 |---|---|
-| One honest reading lands in every slot | Spikes do nothing. This is proven |
+| Every slot has a reading that sees the normal price | Spikes do nothing. This is proven |
 | Every recorder stops for more than 12 hours | That day is a strike, even for a healthy coin. It takes five to lose fees |
 | Nobody honest records at all | A team can fake a day. In our example it only pays if the price is already close to the line |
-| One slot is missed | A spike in it, costing about 1.5% of the pool's SOL, can raise the mark on all fees not collected yet. An honest team could lose those |
+| Someone spikes the price in two slots an hour, each at a moment when no reading shows the normal price | They can raise the mark on that hour's fees, so an honest team could lose them. It costs about 3% of the pool's SOL |
+| A team dips the price in at least 29 slots of an hour | Its fees for that hour get a low mark. It costs about 42% of the pool's SOL in trading fees, or 14% after the team's own share |
 | Nobody collects for days | Fees count from the day they are collected, not the day they were earned. A team could skip a crash that way |
 
-So a recorder should also **collect the fees at least once an hour**. That limits what one missed slot can affect.
-
-**Fast rises.** Marks can run up to about four minutes behind the price, in the team's favour.
+**Fast rises and very short peaks.** With readings in every slot, marks can run about four minutes behind the price. A peak
+that lasts less than two full slots may not count at all. Both are in the team's favour. If slots are missed, the mark can be
+further behind.
 
 ## Attacks
 
 | Attack | Why it fails, or what is left |
 |---|---|
-| **Flash loan or same-block spike** | It lasts zero seconds, so it counts for nothing. On Meteora this needs one honest reading per slot |
+| **Flash loan or same-block spike** | It lasts zero seconds, so it counts for nothing. On Meteora this needs a reading in every slot that sees the normal price |
 | **Pump just before the check** | There is no snapshot moment. Only time spent above the line counts |
-| **Many short spikes** | Each adds only its own seconds. How high they go is irrelevant. On Meteora this needs one honest reading per slot |
-| **Spiking the price so an honest team's fees get a mark it can't meet** | Same defence. The spike has to be the only reading in its slot |
+| **Many short spikes** | Each adds only its own seconds. How high they go is irrelevant. On Meteora this needs a reading in every slot that sees the normal price |
+| **Spiking the price so an honest team's fees get a mark it can't meet** | One slot is never enough. It takes two slots where no reading shows the normal price |
+| **Dipping the price so a team's own fees get a low mark** | Takes a dip in all but one of the slots in an hour |
 | **Wash trading to lower the average price** | There is no average. Each fee is judged on its own price |
 | **Wash trading to earn fees** | Costs 1.50% and returns at most 1.00% |
-| **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share |
+| **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share. On Meteora it takes one quick dip in each of 361 slots, too fast for buyers to react, but still expensive: about $37,000 a day in our example for a coin just above its line |
 | **Trading at a fake price in another pool** | Only the coin's own pool counts, and its liquidity is locked |
 | **Moving liquidity to make the price easy to push** | Our liquidity is locked. On Meteora, outsiders can still add and remove their own |
 | **Sending tokens straight to the pool** | The price uses the program's own records, not token balances |

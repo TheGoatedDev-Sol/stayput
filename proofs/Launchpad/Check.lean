@@ -37,8 +37,9 @@ open Launchpad
 #print axioms spikes_count_nothing
 #print axioms never_more_than_the_day
 #print axioms one_dip_costs_at_most_one_slot
-#print axioms spike_cannot_raise_the_mark
-#print axioms one_dip_cannot_lower_the_mark
+#print axioms mark_needs_two_slots
+#print axioms one_slot_cannot_raise_the_mark
+#print axioms lowering_the_mark_takes_all_but_one
 #print axioms day_band_answers_every_line
 #print axioms half_price_always_passes
 #print axioms passing_price_is_above_46_percent

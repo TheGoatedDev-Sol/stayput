@@ -8,7 +8,7 @@ import { DAMM, SOL, TOKEN, WSOL, addr, amm, check, connection, env, finish, fund
 
 export const ours = Keypair.generate().publicKey;
 export const HOURS_48 = 48 * 3600, DELAY = 600, DAYS_3 = 3 * 24 * 3600, HALF = 500_000_000_000_000n;
-export const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/, late: /0x9$/, wait: /0xa$/, pool: /0xb$/, day: /0xc$/, notOpen: /0x14$/, dayNotOver: /0x17$/ };
+export const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/, late: /0x9$/, wait: /0xa$/, pool: /0xb$/, day: /0xc$/, notOpen: /0x14$/, dayNotOver: /0x17$/, tooSoon: /0x19$/ };
 start(ours, "local/launch_test.so");
 
 export const pda = (...s) => PublicKey.findProgramAddressSync(s.map(x => typeof x === "string" ? Buffer.from(x) : x.toBuffer?.() ?? x), ours)[0];
@@ -50,7 +50,7 @@ export class Launch {
   /** What the price check account says right now. */
   state() {
     const d = Buffer.from(env.svm.getAccount(addr(this.check)).data), n = i => d.readBigUInt64LE(i);
-    return { band: d[1], mark: d[2], opens: Number(n(8)), slot: Number(n(16)), today: Number(n(24)), pending: n(32), team: n(40), holders: n(48), platform: n(56), past: k => d[1088 + k % 1024] };
+    return { band: d[1], mark: d[7] >= 2 ? d[3] : d[6], finished: d[7], opens: Number(n(8)), slot: Number(n(16)), today: Number(n(24)), pending: n(32), team: n(40), holders: n(48), platform: n(56), past: k => d[1096 + k % 1024] };
   }
   dayKey(n) { return pda("day", this.key, u64(n)); }
   recordIx(o = {}) { return ix(4, [[this.key], [o.check ?? this.check, "w"], [o.pool ?? this.pool]]); }

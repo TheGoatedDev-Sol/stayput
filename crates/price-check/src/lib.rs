@@ -14,6 +14,8 @@ pub const SLOT: u64 = 120;
 const SLOTS_PER_DAY: u64 = DAY / SLOT;
 /// A day is good when at least this many slots, 12 hours of them, were at or above the line.
 pub const NEED: u64 = 360;
+/// Fees can be collected once this many slots were recorded since the last time, or after a whole day.
+pub const COLLECT_AFTER: u8 = 30;
 /// How long after a day ends it can be closed without a reading.
 pub const GRACE: u64 = 600;
 /// Half the price is 8 bands lower.
@@ -25,7 +27,7 @@ const BANDS: usize = 256;
 const OPENING: i32 = 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Error { NotOpen, BadPrice, BadAccount, DayNotOver, Overflow }
+pub enum Error { NotOpen, BadPrice, BadAccount, DayNotOver, Overflow, TooSoon }
 type Res<T> = Result<T, Error>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,9 +89,11 @@ fn sub(b: &mut [u8], at: usize, v: u64) -> Res<()> { let x = get(b, at).checked_
 // Check layout.
 const TAG: usize = 0; // 1 byte
 const LOW: usize = 1; // 1 byte, lowest band recorded in the slot in progress, 0 if none
-const MARK: usize = 2; // 1 byte, highest finished slot since the last collection
-const LATEST: usize = 3; // 1 byte, the latest finished slot
+const HIGHEST: usize = 2; // 1 byte, highest finished slot since the last collection
+const SECOND: usize = 3; // 1 byte, second highest
 const OPENING_BAND: usize = 4; // 2 bytes
+const LAST_MARK: usize = 6; // 1 byte, the mark used by the last collection
+const FINISHED: usize = 7; // 1 byte, recorded slots finished since the last collection, stops at 255
 const OPENS: usize = 8;
 const SLOT_NUMBER: usize = 16; // the slot of the latest reading, counted from opening
 const TODAY: usize = 24;
@@ -97,7 +101,8 @@ const PENDING: usize = 32;
 const TEAM: usize = 40;
 const HOLDERS: usize = 48;
 const PLATFORM: usize = 56;
-const SLOTS: usize = 64; // 256 x 4 bytes, today's finished slots in each band
+const COLLECTED: usize = 64; // when fees were last collected
+const SLOTS: usize = 72; // 256 x 4 bytes, today's finished slots in each band
 const PAST: usize = SLOTS + BANDS * 4; // 1024 x 1 byte
 const CHECK_TAG: u8 = 0xC1;
 const DAY_TAG: u8 = 0xD1;
@@ -113,9 +118,9 @@ impl<'a> Check<'a> {
         let band = band_of_root(opening_root)?;
         b[TAG] = CHECK_TAG;
         b[OPENING_BAND..OPENING_BAND + 2].copy_from_slice(&band.to_le_bytes());
-        b[LATEST] = near_opening(band, band);
-        b[MARK] = b[LATEST];
+        b[LAST_MARK] = near_opening(band, band);
         set(b, OPENS, opens);
+        set(b, COLLECTED, opens);
         Ok(Self(b))
     }
     pub fn load(b: &'a mut [u8]) -> Res<Self> {
@@ -129,7 +134,9 @@ impl<'a> Check<'a> {
     pub fn owed_team(&self) -> u64 { get(self.0, TEAM) }
     pub fn owed_holders(&self) -> u64 { get(self.0, HOLDERS) }
     pub fn owed_platform(&self) -> u64 { get(self.0, PLATFORM) }
-    pub fn mark(&self) -> u8 { self.0[MARK] }
+    /// The band new fees would be booked at: the second-highest finished slot since the last collection, so no single
+    /// slot can decide it. With fewer than two slots, the last mark stays.
+    pub fn mark(&self) -> u8 { if self.0[FINISHED] >= 2 { self.0[SECOND] } else { self.0[LAST_MARK] } }
     /// The result of a finished day that is still remembered.
     pub fn past(&self, day: u64) -> u8 { self.0[PAST + (day % HISTORY) as usize] }
 
@@ -147,8 +154,13 @@ impl<'a> Check<'a> {
         if low == 0 { return; }
         let (at, n) = (SLOTS + low as usize * 4, self.slots_in(low as usize) + 1);
         self.0[at..at + 4].copy_from_slice(&n.to_le_bytes());
-        self.0[MARK] = self.0[MARK].max(low);
-        self.0[LATEST] = low;
+        if low >= self.0[HIGHEST] {
+            self.0[SECOND] = self.0[HIGHEST];
+            self.0[HIGHEST] = low;
+        } else {
+            self.0[SECOND] = self.0[SECOND].max(low);
+        }
+        self.0[FINISHED] = self.0[FINISHED].saturating_add(1);
         self.0[LOW] = 0;
     }
     /// The highest band where at least 12 hours were spent at or above it, or 0.
@@ -196,19 +208,28 @@ impl<'a> Check<'a> {
         Ok(())
     }
 
-    /// Books fees that just arrived, at the highest finished slot since the last collection. The slot in progress
-    /// is left out: its price could be a spike that nobody has had the chance to contradict yet.
-    /// `day` is only needed when something arrived.
-    pub fn collect(&mut self, received: u64, day: Option<&mut Day>) -> Res<()> {
-        if received == 0 { self.0[MARK] = self.0[LATEST]; return Ok(()); }
-        let day = day.ok_or(Error::BadAccount)?;
-        if day.day() != self.today() { return Err(Error::BadAccount); }
-        let platform = received / 6;
-        let team = received - platform;
-        add(self.0, PLATFORM, platform)?;
-        add(self.0, PENDING, team)?;
-        add(day.0, AMOUNTS + self.0[MARK] as usize * 8, team)?;
-        self.0[MARK] = self.0[LATEST];
+    /// Books fees that just arrived. The slot in progress is left out of the mark: its price could be a spike that
+    /// nobody has had the chance to contradict yet. `day` is only needed when something arrived.
+    ///
+    /// The wait matters. If a team could collect whenever it liked, one dip or a fast start would decide the mark.
+    pub fn collect(&mut self, now: u64, received: u64, day: Option<&mut Day>) -> Res<()> {
+        let last = get(self.0, COLLECTED);
+        if self.0[FINISHED] < COLLECT_AFTER && now < last.checked_add(DAY).ok_or(Error::Overflow)? { return Err(Error::TooSoon); }
+        let mark = self.mark();
+        if received > 0 {
+            let day = day.ok_or(Error::BadAccount)?;
+            if day.day() != self.today() { return Err(Error::BadAccount); }
+            let platform = received / 6;
+            let team = received - platform;
+            add(self.0, PLATFORM, platform)?;
+            add(self.0, PENDING, team)?;
+            add(day.0, AMOUNTS + mark as usize * 8, team)?;
+        }
+        self.0[LAST_MARK] = mark;
+        self.0[HIGHEST] = 0;
+        self.0[SECOND] = 0;
+        self.0[FINISHED] = 0;
+        set(self.0, COLLECTED, now.max(last));
         Ok(())
     }
 

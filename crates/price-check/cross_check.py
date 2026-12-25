@@ -15,9 +15,10 @@ def verdict(mark,days):
 class Coin:
     """Keeps every reading of every slot, and works everything else out from them."""
     def __init__(s,open_,root):
-        s.open=open_; s.zero=band(root); s.slots={}; s.now=s.today=0; s.past=[]; s.fees=[]; s.platform=0; s.carry=24; s.done=-1
-    def finished(s): return max((x for x in s.slots if x<s.now or x//720<s.today),default=-1)
-    def mark(s): return max([s.carry]+[min(r) for x,r in s.slots.items() if s.done<x<=s.finished()])
+        s.open=open_; s.zero=band(root); s.slots={}; s.now=s.today=0; s.past=[]; s.fees=[]; s.platform=0; s.last=24; s.done=-1; s.when=open_
+    def period(s): return sorted((min(r) for x,r in s.slots.items() if x>s.done and (x<s.now or x//720<s.today)),reverse=True)
+    def mark(s): p=s.period(); return p[1] if len(p)>1 else s.last   # the second-highest slot
+    def due(s,now): return len(s.period())>=30 or now-s.when>=86400
     def close(s,day):
         while s.today<day:
             lows=sorted((min(r) for x,r in s.slots.items() if x//720==s.today),reverse=True)
@@ -25,11 +26,11 @@ class Coin:
     def record(s,now,root):
         x=max((now-s.open)//120,s.now,s.today*720); s.now=x; s.close(x//720)
         s.slots.setdefault(x,[]).append(max(1,min(255,band(root)-s.zero+24)))
-        for old in [k for k in s.slots if k<=s.done-1 and k//720<s.today]: del s.slots[old]
-    def collect(s,amount):
-        p=amount//6; s.platform+=p; f=s.finished()
-        if amount: s.fees.append([s.today,s.mark(),amount-p])           # an empty fee has nothing to decide
-        if f>=0: s.carry=min(s.slots[f]); s.done=f
+        for old in [k for k in s.slots if k<=s.done and k//720<s.today]: del s.slots[old]
+    def collect(s,now,amount):
+        p=amount//6; s.platform+=p; s.last=s.mark(); s.when=max(s.when,now)
+        if amount: s.fees.append([s.today,s.last,amount-p])                  # an empty fee has nothing to decide
+        s.done=max([s.done]+[x for x in s.slots if x<s.now or x//720<s.today])
     def closedays(s,now):
         z=now-s.open; d=z//86400; s.close(d if z%86400>=600 else max(d-1,0))
 runs=steps=decisions=0; c=None; settled={}
@@ -39,7 +40,7 @@ for line in sys.stdin:
     k,*f=line.split(); steps+=1
     if k=="S": runs+=1; c=Coin(*map(int,f)); settled={}
     elif k=="R": c.record(*map(int,f))
-    elif k=="C": now,root,amount=map(int,f); c.record(now,root); c.collect(amount)
+    elif k=="C": now,root,amount,ok=map(int,f); c.record(now,root); expect(c.due(now),ok==1,line); ok and c.collect(now,amount)
     elif k=="X": c.closedays(int(f[0]))
     elif k=="T":
         d=int(f[0])

@@ -45,8 +45,8 @@ None of it is added to the pool's liquidity, because all the opening SOL is alre
 own pool isn't decided.
 
 **The price check.** Without code on every trade, anyone can record the pool's price, about once a minute. Each
-two-minute slot counts at the lowest price recorded in it, so one honest reading cancels any spike. The rules and what they
-depend on are in [Price check](price-check.md#on-meteora-one-reading-a-minute).
+two-minute slot counts at the lowest price recorded in it, so one reading that sees the normal price cancels any spike. The
+rules and what they depend on are in [Price check](price-check.md#on-meteora-one-reading-a-minute).
 
 **Outside liquidity.** Others can add liquidity and earn part of the fees, which lowers the team's and platform's
 income. They can also create other pools for the same token, on any design.

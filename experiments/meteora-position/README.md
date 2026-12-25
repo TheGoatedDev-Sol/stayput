@@ -67,11 +67,12 @@ with a reading every two minutes. The logic is in [`crates/price-check`](../../c
 | Coin | Result |
 |---|---|
 | Holds its price | The team gets half the fees after day 1 and the rest after day 7 |
-| Falls to 40% and stays there | Holders get everything on the fifth bad day |
+| Falls to 40% and stays there | Holders get the first half of the fees on the fifth bad day, and the rest about six days later |
 | Falls, then recovers | The team is paid after three good days in a row |
 | Price faked for 13 hours, with an honest recorder running | The day still counts as bad. It cost the cheater 201 SOL |
 | Price faked for 13 hours, with nobody else recording | **It works.** It cost 100 SOL in trading fees |
-| Price spiked so an honest team's fees get a mark it can't meet | The mark doesn't move and the team is paid |
+| Price spiked so an honest team's fees get a mark it can't meet | The mark doesn't move and the team is paid, even if the spike covers the only reading in a slot |
+| Team dips its price to give its own fees a low mark, or collects right after a fast start | Refused, or the mark stays high. After a crash, holders get the fees |
 
 | Attempt | Result |
 |---|---|
@@ -83,9 +84,10 @@ with a reading every two minutes. The logic is in [`crates/price-check`](../../c
 | Meteora changes its pool layout | The price is refused, not guessed. Fees can still be collected |
 | Meteora stops working | Fees already collected are settled. With no readings they go to holders |
 
-**How we checked the checks.** We planted 28 bugs in the logic and 21 security holes in the program, one at a time, and the
-tests caught them all. A separate review by an AI model found that an earlier version let one quick spike cost an honest
-team its fees. That is why the rule now uses two-minute slots. It isn't a substitute for an outside audit.
+**How we checked the checks.** We planted 38 bugs in the logic and 21 security holes in the program, one at a time, and the
+tests caught them all. A separate review by an AI model broke two earlier versions of the rule: one quick spike could cost
+an honest team its fees, and one dip could protect a dishonest team's. Both attacks are now tests. This isn't a substitute
+for an outside audit.
 
 ## What these don't show
 
