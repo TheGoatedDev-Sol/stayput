@@ -1,0 +1,12 @@
+[package]
+name = "price-check"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The Stay Put price check, with no Solana code in it"
+
+[workspace]
+
+[profile.release]
+overflow-checks = true

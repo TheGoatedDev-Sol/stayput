@@ -1,0 +1,143 @@
+extern crate std;
+use super::*;
+use std::{vec, vec::Vec};
+
+const OPEN: u64 = 1_800_000_000;
+const ROOT: u128 = 5_000_000_000_000_000_000;
+/// The root for a price `num/den` of the opening price.
+fn at(num: u128, den: u128) -> u128 {
+    let target = ROOT / 1_000_000 * (ROOT / 1_000_000) * num / den;
+    let mut r = 0u128;
+    for bit in (0..64).rev() { let t = r | 1 << bit; if t * t <= target { r = t } }
+    r * 1_000_000
+}
+struct Coin { check: Vec<u8>, days: Vec<Vec<u8>>, now: u64 }
+impl Coin {
+    fn new() -> Self {
+        let mut check = vec![0; Check::SIZE];
+        Check::create(&mut check, OPEN, ROOT).unwrap();
+        Coin { check, days: vec![], now: OPEN }
+    }
+    fn c(&mut self) -> Check<'_> { Check::load(&mut self.check).unwrap() }
+    fn read(&mut self, root: u128) { let n = self.now; self.c().record(n, root).unwrap(); }
+    fn collect(&mut self, amount: u64) {
+        let today = self.c().today();
+        while self.days.len() as u64 <= today { let mut d = vec![0; Day::SIZE]; Day::create(&mut d, self.days.len() as u64, &[7; 32]).unwrap(); self.days.push(d); }
+        Check::load(&mut self.check).unwrap().collect(amount, &mut Day::load(&mut self.days[today as usize]).unwrap()).unwrap();
+    }
+    /// `hours` at one price, read every 60 seconds.
+    fn hold(&mut self, hours: u64, root: u128) { for _ in 0..hours * 60 { self.now += 60; self.read(root); } }
+    fn settle(&mut self, day: usize) -> Res<bool> { Check::load(&mut self.check).unwrap().settle(&mut Day::load(&mut self.days[day]).unwrap()) }
+    fn money(&mut self) -> (u64, u64, u64, u64) { let c = self.c(); (c.pending(), c.owed_team(), c.owed_holders(), c.owed_platform()) }
+}
+
+#[test]
+fn bands_are_eight_per_doubling() {
+    let b = |r| band_of_root(r).unwrap() as i32;
+    assert_eq!(b(ROOT * 2) - b(ROOT), 16);
+    assert!((7..=8).contains(&(b(ROOT) - b(at(1, 2)))));
+    for k in 32..96 { assert_eq!(b(1 << k), k * 16); assert_eq!(b((1 << k) - 1), k * 16 - 1); }
+    assert_eq!(band_of_root(0), Err(Error::BadPrice));
+    assert_eq!(b(u128::MAX), 127 * 16 + 15);
+}
+#[test]
+fn healthy_coin_pays_the_team() {
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(6_001);
+    assert_eq!(c.money(), (5_001, 0, 0, 1_000));
+    assert_eq!(c.settle(0), Err(Error::DayNotOver));
+    c.hold(24, ROOT); assert_eq!(c.settle(0), Ok(false)); assert_eq!(c.money().1, 0);   // day 1 isn't over yet
+    c.hold(24, ROOT); assert_eq!(c.settle(0), Ok(false)); assert_eq!(c.money(), (2_501, 2_500, 0, 1_000));
+    assert_eq!(c.settle(0), Ok(false)); assert_eq!(c.money().1, 2_500);                  // settling twice pays once
+    c.hold(24 * 6, ROOT); assert_eq!(c.settle(0), Ok(true)); assert_eq!(c.money(), (0, 5_001, 0, 1_000));
+}
+#[test]
+fn crashed_coin_pays_holders_on_the_fifth_check() {
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(6_000);
+    c.hold(24 * 5, at(4, 10)); assert_eq!(c.settle(0), Ok(false)); assert_eq!(c.money(), (5_000, 0, 0, 1_000));
+    c.hold(24, at(4, 10)); assert_eq!(c.settle(0), Ok(false)); assert_eq!(c.money(), (2_500, 0, 2_500, 1_000));
+    c.hold(24 * 6, at(4, 10)); assert_eq!(c.settle(0), Ok(true)); assert_eq!(c.money(), (0, 0, 5_000, 1_000));
+}
+#[test]
+fn recovery_needs_three_good_days() {
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(6_000); c.hold(23, ROOT);
+    c.hold(24, at(4, 10)); c.hold(48, ROOT); c.settle(0).unwrap(); assert_eq!(c.money().1, 0);
+    c.hold(24, ROOT); c.settle(0).unwrap(); assert_eq!(c.money().1, 2_500);
+}
+#[test]
+fn exactly_twelve_hours_is_enough() {
+    // The gap in which the price changes counts as low, so the rise has to come one minute before noon.
+    for (rise, good) in [(12 * 3600 - 60, true), (12 * 3600, false)] {
+        let mut c = Coin::new();
+        while c.now < OPEN + rise { c.now += 60; c.read(at(3, 10)); }
+        while c.now < OPEN + DAY { c.now += 60; c.read(ROOT); }
+        assert_eq!(good_day(c.c().past(0), 24), good);
+    }
+}
+#[test]
+fn separated_spikes_do_nothing() {
+    let mut c = Coin::new(); c.hold(24, at(3, 10));
+    for _ in 0..1440 { c.now += 30; c.read(ROOT * 9); c.now += 30; c.read(at(3, 10)); }
+    assert!(!good_day(c.c().past(1), 24));
+}
+#[test]
+fn gaps_and_silence_count_as_bad() {
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600);
+    for _ in 0..200 { c.now += 300; c.read(ROOT); }                          // one reading every 5 minutes is too few
+    assert_eq!(c.c().past(0), 0);
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600); c.now = OPEN + 6 * DAY + GRACE - 1;
+    let n = c.now; c.c().close_days(n).unwrap(); c.settle(0).unwrap(); assert_eq!(c.money().2, 0);
+    c.c().close_days(n + 1).unwrap(); c.settle(0).unwrap(); assert_eq!(c.money(), (250, 0, 250, 100));
+}
+#[test]
+fn marks_use_the_highest_price_since_collecting() {
+    let mut c = Coin::new(); c.now += 60; c.read(ROOT * 2); c.now += 60; c.read(at(1, 3));
+    assert_eq!(c.c().mark(), 40); c.collect(600); assert!(c.c().mark() < 24);
+}
+#[test]
+fn clock_going_backwards_adds_nothing() {
+    let mut c = Coin::new(); c.hold(2, ROOT); let before = c.check.clone();
+    let n = c.now; c.c().record(n - 50, ROOT).unwrap(); assert_eq!(before, c.check);
+    assert_eq!(c.c().record(OPEN - 1, ROOT), Err(Error::NotOpen));
+}
+#[test]
+fn very_old_fees_go_to_holders() {
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600); c.hold(24 * 14, ROOT);
+    let n = OPEN + (HISTORY + 2) * DAY + GRACE; c.now = n; c.c().close_days(n).unwrap(); c.settle(0).unwrap();
+    assert_eq!(c.money(), (0, 0, 500, 100));
+    let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600); c.hold(24 * 14, ROOT);
+    let n = OPEN + (HISTORY + 1) * DAY + GRACE; c.now = n; c.c().close_days(n).unwrap(); c.settle(0).unwrap();
+    assert_eq!(c.money(), (0, 500, 0, 100));                                 // one day earlier the history still answers
+}
+#[test]
+fn wrong_buffers_are_refused() {
+    let (mut a, mut b) = (vec![0; Check::SIZE], vec![0; Day::SIZE]);
+    assert!(Check::load(&mut a).is_err()); assert!(Day::load(&mut b).is_err());
+    Check::create(&mut a, OPEN, ROOT).unwrap(); assert!(Check::create(&mut a, OPEN, ROOT).is_err());
+    assert!(Check::load(&mut b).is_err()); assert!(Check::load(&mut a[1..]).is_err());
+}
+#[test]
+fn one_second_short_of_twelve_hours_is_bad() {
+    // Exact numbers on purpose, so changing a constant fails here.
+    for (low, good) in [(43_200, true), (43_201, false)] {
+        let mut c = Coin::new();
+        while c.now < OPEN + low { c.now = (c.now + 100).min(OPEN + low); c.read(at(3, 10)); }
+        c.read(ROOT);                                                        // same second, so no low gap
+        while c.now < OPEN + 86_400 { c.now = (c.now + 100).min(OPEN + 86_400); c.read(ROOT); }
+        assert_eq!(good_day(c.c().past(0), 24), good);
+    }
+}
+#[test]
+fn days_can_be_closed_ten_minutes_after_they_end() {
+    let mut c = Coin::new();
+    c.c().close_days(OPEN + 86_400 + 599).unwrap(); assert_eq!(c.c().today(), 0);
+    c.c().close_days(OPEN + 86_400 + 600).unwrap(); assert_eq!(c.c().today(), 1);
+}
+#[test]
+fn reused_history_is_wiped() {
+    let mut c = Coin::new(); c.hold(24 * 5, ROOT); assert_eq!(c.c().past(3), 24);
+    c.c().close_days(OPEN + 1_030 * 86_400 + 600).unwrap();
+    for d in 1_024..1_030 { assert_eq!(c.c().past(d), 0, "day {d}"); }
+    let mut c = Coin::new(); c.hold(24 * 5, ROOT);
+    c.c().close_days(OPEN + 1_000_000 * 86_400 + 600).unwrap();                // thousands of years, still quick
+    for d in 1_000_000 - 1_024..1_000_000 { assert_eq!(c.c().past(d), 0); }
+}
