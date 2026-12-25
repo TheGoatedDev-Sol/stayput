@@ -53,6 +53,7 @@ collection, so no single slot can decide it. The slot still in progress doesn't 
 def topTwo (t : Nat × Nat) (low : Nat) : Nat × Nat :=
   if t.1 ≤ low then (low, t.1) else (t.1, max t.2 low)
 
+/-- With fewer than two slots this gives 0. The program keeps the last mark instead. -/
 def markOf (lows : List Nat) : Nat := (lows.foldl topTwo (0, 0)).2
 
 theorem top_two_counts (v : Nat) (lows : List Nat) : ∀ (t : Nat × Nat) (c : Nat),
@@ -94,7 +95,8 @@ theorem one_slot_cannot_raise_the_mark (top fake : Nat) (before after : List Nat
   split at h2 <;> omega
 
 /-- To push the mark below `price`, all but one of the slots since the last collection must be below it.
-The program needs 30 recorded slots before a collection (or a whole day), so that is at least 29 dips. -/
+A collection normally needs 30 recorded slots, so that is at least 29 of them. (After a whole day it can be fewer,
+but only if almost nobody was recording.) One trade can cover two neighbouring slots. -/
 theorem lowering_the_mark_takes_all_but_one (price : Nat) (hp : 0 < price) (lows : List Nat)
     (h : markOf lows < price) : lows.length ≤ lows.countP (· < price) + 1 := by
   have h1 : ¬ 2 ≤ lows.countP (price ≤ ·) := fun h2 => by

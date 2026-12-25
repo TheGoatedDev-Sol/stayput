@@ -66,14 +66,17 @@ One reading a minute costs about 0.007 SOL per coin per day in base network fees
 |---|---|
 | Every slot has a reading that sees the normal price | Spikes do nothing. This is proven |
 | Every recorder stops for more than 12 hours | That day is a strike, even for a healthy coin. It takes five to lose fees |
-| Nobody honest records at all | A team can fake a day. In our example it only pays if the price is already close to the line |
-| Someone spikes the price in two slots an hour, each at a moment when no reading shows the normal price | They can raise the mark on that hour's fees, so an honest team could lose them. It costs about 3% of the pool's SOL |
-| A team dips the price in at least 29 slots of an hour | Its fees for that hour get a low mark. It costs about 42% of the pool's SOL in trading fees, or 14% after the team's own share |
+| Nobody honest records at all | A team can fake a day. In our example that pays if the price is within about 10% of the line, unless the fees already have a strike |
+| Someone spikes the price in two slots an hour, each at a moment when no reading shows the normal price | They can raise the mark on that hour's fees, so an honest team could lose them. It costs about 1.5% of the pool's SOL |
+| A team dips the price in at least 29 slots of an hour | Its fees for that hour get a low mark. For dips to about a quarter of the price, it costs about 22% of the pool's SOL in trading fees, or 7% after the team's own share. Smaller dips cost less but protect less |
 | Nobody collects for days | Fees count from the day they are collected, not the day they were earned. A team could skip a crash that way |
 
-**Fast rises and very short peaks.** With readings in every slot, marks can run about four minutes behind the price. A peak
-that lasts less than two full slots may not count at all. Both are in the team's favour. If slots are missed, the mark can be
-further behind.
+A trade held across a slot boundary, for about one block, covers two slots. The costs above assume cheaters do that.
+
+**Fast rises and short peaks.** Even with a reading in every slot, marks can run up to six minutes behind the price. A peak
+shorter than that may not count at all, or up to about eight minutes if someone collects in the middle of it. So if a coin
+is pumped and dumped within its first six minutes, those fees can be marked near the opening price, and the team is
+paid if the coin then holds about half of that. If slots are missed, the mark can be further behind.
 
 ## Attacks
 
@@ -86,7 +89,7 @@ further behind.
 | **Dipping the price so a team's own fees get a low mark** | Takes a dip in all but one of the slots in an hour |
 | **Wash trading to lower the average price** | There is no average. Each fee is judged on its own price |
 | **Wash trading to earn fees** | Costs 1.50% and returns at most 1.00% |
-| **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share. On Meteora it takes one quick dip in each of 361 slots, too fast for buyers to react, but still expensive: about $37,000 a day in our example for a coin just above its line |
+| **Pushing the price down to steal the team's fees** | Takes more than 12 hours a day below the line, on five checks, while anyone can buy the cheap tokens. The attacker only gets a holder's share. On Meteora it takes quick dips covering 361 slots, too fast for buyers to react, but still expensive: about $19,000 a day in our example for a coin just above its line |
 | **Trading at a fake price in another pool** | Only the coin's own pool counts, and its liquidity is locked |
 | **Moving liquidity to make the price easy to push** | Our liquidity is locked. On Meteora, outsiders can still add and remove their own |
 | **Sending tokens straight to the pool** | The price uses the program's own records, not token balances |

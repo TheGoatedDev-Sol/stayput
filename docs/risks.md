@@ -16,6 +16,7 @@
 | Team props up the price to release fees | Only time above the line counts, and a strike means three good days in a row | Works if few holders sell into it. See [Price check](price-check.md) |
 | Someone spikes the price so an honest team loses its fees | One slot is never enough to raise a fee's mark | Two slots in an hour where no reading shows the normal price |
 | Team wash-trades to weaken the check | Each fee is judged on its own price | None known |
+| Team dips its own price so its fees get a low mark | It takes dips across all but one of the slots in an hour | Can pay off in an hour when trading volume is several times the pool |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
 | Buying a dying coin for the payout | Payout weight includes time held | Early buyers of a dead coin may still gain |

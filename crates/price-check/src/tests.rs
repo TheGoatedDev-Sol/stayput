@@ -198,3 +198,9 @@ fn an_older_clock_cannot_shorten_the_wait() {
     assert_eq!(c.c().collect(n - 5_000 + 86_400, 0, None), Err(Error::TooSoon));
     c.c().collect(n + 86_400, 0, None).unwrap();
 }
+#[test]
+fn marks_lag_a_fast_rise_by_at_most_six_minutes() {
+    let mut c = Coin::new(); c.read(ROOT); let mut moved = 0;
+    for t in 1..=600 { c.now = OPEN + t; c.read(ROOT * 3); if moved == 0 && c.c().mark() == 50 { moved = t; } }
+    assert_eq!(moved, 360);
+}
