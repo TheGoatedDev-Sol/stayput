@@ -33,10 +33,12 @@ open Launchpad
 #print axioms release_is_slow
 #print axioms fully_unlocks
 #print axioms dump_at_launch_loses
-#print axioms separated_spikes_count_nothing
-#print axioms counted_never_exceeds_elapsed
-#print axioms one_dip_costs_at_most_two_minutes
-#print axioms mark_never_below_a_reading
+#print axioms one_honest_reading_is_enough
+#print axioms spikes_count_nothing
+#print axioms never_more_than_the_day
+#print axioms one_dip_costs_at_most_one_slot
+#print axioms spike_cannot_raise_the_mark
+#print axioms one_dip_cannot_lower_the_mark
 #print axioms day_band_answers_every_line
 #print axioms half_price_always_passes
 #print axioms passing_price_is_above_46_percent

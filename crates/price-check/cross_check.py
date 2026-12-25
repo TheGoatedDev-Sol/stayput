@@ -1,5 +1,5 @@
 """Replays the output of `examples/random_runs.rs` with a separate, deliberately simple version of the rules:
-one entry per second, no running totals. Shares no code with the Rust version. Exits with an error on any difference."""
+every reading is kept, no running totals. Shares no code with the Rust version. Exits with an error on any difference."""
 import sys
 def band(root): return (root**16).bit_length()-1                 # 2^band <= root^16 < 2^(band+1)
 def verdict(mark,days):
@@ -13,21 +13,22 @@ def verdict(mark,days):
             if strikes==5: return "holders"
     return "pending"
 class Coin:
+    """Keeps every reading of every slot, and works everything else out from them."""
     def __init__(s,open_,root):
-        s.open=s.last=open_; s.zero=band(root); s.lastband=s.mark=24; s.today=0; s.sec=bytearray(86400*40); s.past=[]; s.fees=[]; s.platform=0
+        s.open=open_; s.zero=band(root); s.slots={}; s.now=s.today=0; s.past=[]; s.fees=[]; s.platform=0; s.carry=24; s.done=-1
+    def finished(s): return max((x for x in s.slots if x<s.now or x//720<s.today),default=-1)
+    def mark(s): return max([s.carry]+[min(r) for x,r in s.slots.items() if s.done<x<=s.finished()])
     def close(s,day):
         while s.today<day:
-            t=s.sec[s.today*86400:(s.today+1)*86400]; n=0; b=255
-            while b and (n:=n+t.count(b))<43200: b-=1
-            s.past.append(b); s.today+=1
+            lows=sorted((min(r) for x,r in s.slots.items() if x//720==s.today),reverse=True)
+            s.past.append(lows[359] if len(lows)>=360 else 0); s.today+=1      # the 360th best slot
     def record(s,now,root):
-        now=max(now,s.last); b=max(1,min(255,band(root)-s.zero+24)); low=min(b,s.lastband)
-        a,z=max(s.last,now-120)-s.open,now-s.open
-        a=max(a,s.today*86400)                                   # a day that was already closed stays closed
-        if z>a: s.sec[a:z]=bytes([low])*(z-a)
-        s.close(z//86400); s.last=now; s.lastband=b; s.mark=max(s.mark,b)
+        x=max((now-s.open)//120,s.now,s.today*720); s.now=x; s.close(x//720)
+        s.slots.setdefault(x,[]).append(max(1,min(255,band(root)-s.zero+24)))
+        for old in [k for k in s.slots if k<=s.done-1 and k//720<s.today]: del s.slots[old]
     def collect(s,amount):
-        p=amount//6; s.platform+=p; s.fees.append([s.today,s.mark,amount-p]); s.mark=s.lastband
+        p=amount//6; s.platform+=p; s.fees.append([s.today,s.mark(),amount-p]); f=s.finished()
+        if f>=0: s.carry=min(s.slots[f]); s.done=f
     def closedays(s,now):
         z=now-s.open; d=z//86400; s.close(d if z%86400>=600 else max(d-1,0))
 runs=steps=decisions=0; c=None; settled={}
@@ -52,7 +53,7 @@ for line in sys.stdin:
         expect(str(int(done)),f[1],line)
     elif k=="=":
         t=sum(x for v,x in settled.values() if v=="team"); h=sum(x for v,x in settled.values() if v=="holders")
-        expect([c.today,sum(a for *_,a in c.fees)-t-h,t,h,c.platform,c.mark],list(map(int,f)),line)
+        expect([c.today,sum(a for *_,a in c.fees)-t-h,t,h,c.platform,c.mark()],list(map(int,f)),line)
     elif k=="P": expect(c.past,list(map(int,f)),line)
     elif k=="D": decisions+=1; expect(verdict(int(f[1]),list(map(int,f[2:]))),f[0],line)
 if not runs: print("no input"); sys.exit(1)

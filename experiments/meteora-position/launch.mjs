@@ -20,7 +20,7 @@ async function main() {
   await rejected("nobody can launch before the window closes", [l.launchIx(payer)], [payer], CODE.open);
   setTime(now() + HOURS_48);
   await rejected("nobody can buy after the window closes", [l.buyIx(first, 1)], [first], CODE.closed);
-  await rejected("coins can't be handed out before launch", [l.handOutIx(payer, first.publicKey)], [payer], /./);
+  await rejected("coins can't be handed out before launch", [l.handOutIx(payer, first.publicKey)], [payer], CODE.early);
   // A stranger sends SOL to every address the launch will use, which breaks careless programs.
   const dust = [l.vault, l.mint, l.nft, l.nftAccount, l.pool, l.position, l.a, l.b, l.coins];
   for (const k of dust) fund(k, .001);
@@ -87,7 +87,7 @@ async function main() {
   await rejected("no refunds one second before the 3 days are up", [r.refundIx(biggest)], [payer], CODE.wait);
   setTime(closes + DAYS_3);
   await rejected("nobody can take someone else's refund", [r.refundIx(thief.publicKey, biggest)], [thief], CODE.account);
-  await rejected("coins can't be handed out instead", [r.handOutIx(payer, tiny[0].publicKey)], [payer], /./);
+  await rejected("coins can't be handed out instead", [r.handOutIx(payer, tiny[0].publicKey)], [payer], CODE.early);
   let off = 0; const order = [...r.buyers].sort((x, y) => (x[1] < y[1] ? 1 : -1));                 // biggest first, tiny ones last
   for (const [k, sol] of order) { const b = new PublicKey(k), was = lamports(b); await send([r.refundIx(b)]); if (lamports(b) - was !== sol) off++; }
   check("everyone, the team included, gets back exactly what they put in", off === 0 && lamports(r.vault) === reserve, `${order.length} wallets, ${Number(r.total) / SOL} SOL`);

@@ -8,7 +8,7 @@ import { DAMM, SOL, TOKEN, WSOL, addr, amm, check, connection, env, finish, fund
 
 export const ours = Keypair.generate().publicKey;
 export const HOURS_48 = 48 * 3600, DELAY = 600, DAYS_3 = 3 * 24 * 3600, HALF = 500_000_000_000_000n;
-export const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/, late: /0x9$/, wait: /0xa$/, pool: /0xb$/, day: /0xc$/, logic: /0x1[4-9]$/ };
+export const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/, late: /0x9$/, wait: /0xa$/, pool: /0xb$/, day: /0xc$/, notOpen: /0x14$/, dayNotOver: /0x17$/ };
 start(ours, "local/launch_test.so");
 
 export const pda = (...s) => PublicKey.findProgramAddressSync(s.map(x => typeof x === "string" ? Buffer.from(x) : x.toBuffer?.() ?? x), ours)[0];
@@ -31,7 +31,7 @@ export class Launch {
     this.nftAccount = sdk.derivePositionNftAccount(this.nft); this.a = sdk.deriveTokenVaultAddress(this.mint, this.pool); this.b = sdk.deriveTokenVaultAddress(WSOL, this.pool);
     this.buyers = new Map(); this.total = 0n;
   }
-  open(length = HOURS_48) { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [SYS]], this.id, u64(length))], [this.team]); }
+  open() { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [SYS]], this.id)], [this.team]); }
   buyIx(who, sol) { return ix(1, [[who.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [pda("buy", this.key, who.publicKey), "w"], [SYS]], u64(sol)); }
   async buy(who, sol) { await send([this.buyIx(who, sol)], [who]); const k = who.publicKey.toBase58(); this.buyers.set(k, (this.buyers.get(k) ?? 0n) + BigInt(sol)); this.total += BigInt(sol); }
   /** The caller's price and liquidity. `skew` multiplies the price, to act as a dishonest caller. */
@@ -50,7 +50,7 @@ export class Launch {
   /** What the price check account says right now. */
   state() {
     const d = Buffer.from(env.svm.getAccount(addr(this.check)).data), n = i => d.readBigUInt64LE(i);
-    return { band: d[1], mark: d[2], opens: Number(n(8)), last: Number(n(16)), today: Number(n(24)), pending: n(32), team: n(40), holders: n(48), platform: n(56), past: k => d[1088 + k % 1024] };
+    return { band: d[1], mark: d[2], opens: Number(n(8)), slot: Number(n(16)), today: Number(n(24)), pending: n(32), team: n(40), holders: n(48), platform: n(56), past: k => d[1088 + k % 1024] };
   }
   dayKey(n) { return pda("day", this.key, u64(n)); }
   recordIx(o = {}) { return ix(4, [[this.key], [o.check ?? this.check, "w"], [o.pool ?? this.pool]]); }
@@ -62,8 +62,8 @@ export class Launch {
   }
   settleIx(day, payer, o = {}) { return ix(7, [[this.key], [o.check ?? this.check, "w"], [o.day ?? this.dayKey(day), "w"], [payer, "w"]]); }
   /** kind 0 pays the team, 1 the platform. */
-  payIx(caller, kind, owner = kind ? PLATFORM : this.team.publicKey) {
-    return ix(8, [[caller.publicKey, "sw"], [this.key], [this.check, "w"], [this.vault], [this.sol, "w"], [ata(WSOL, owner), "w"], [owner], [WSOL], [TOKEN], [SYS], [ATA]], Buffer.from([kind]));
+  payIx(caller, kind, owner = kind ? PLATFORM : this.team.publicKey, o = {}) {
+    return ix(8, [[caller.publicKey, "sw"], [this.key], [o.check ?? this.check, "w"], [this.vault], [o.sol ?? this.sol, "w"], [ata(WSOL, owner), "w"], [owner], [WSOL], [TOKEN], [SYS], [ATA]], Buffer.from([kind]));
   }
   swap(who, input, amount) {
     return amm.swap2({ payer: who.publicKey, pool: this.pool, inputTokenMint: input, outputTokenMint: input.equals(WSOL) ? this.mint : WSOL, tokenAMint: this.mint, tokenBMint: WSOL, tokenAVault: this.a, tokenBVault: this.b, tokenAProgram: TOKEN, tokenBProgram: TOKEN,

@@ -9,10 +9,11 @@
 #![forbid(unsafe_code)]
 
 pub const DAY: u64 = 86_400;
-/// A day is good when at least this many seconds were at or above the line.
-pub const NEED: u64 = 43_200;
-/// The most one gap between readings can add.
-pub const MAX_GAP: u64 = 120;
+/// Time is cut into two-minute slots. A slot counts at the lowest price anyone recorded in it.
+pub const SLOT: u64 = 120;
+const SLOTS_PER_DAY: u64 = DAY / SLOT;
+/// A day is good when at least this many slots, 12 hours of them, were at or above the line.
+pub const NEED: u64 = 360;
 /// How long after a day ends it can be closed without a reading.
 pub const GRACE: u64 = 600;
 /// Half the price is 8 bands lower.
@@ -85,18 +86,19 @@ fn sub(b: &mut [u8], at: usize, v: u64) -> Res<()> { let x = get(b, at).checked_
 
 // Check layout.
 const TAG: usize = 0; // 1 byte
-const LAST_BAND: usize = 1; // 1 byte
-const MARK: usize = 2; // 1 byte
+const LOW: usize = 1; // 1 byte, lowest band recorded in the slot in progress, 0 if none
+const MARK: usize = 2; // 1 byte, highest finished slot since the last collection
+const LATEST: usize = 3; // 1 byte, the latest finished slot
 const OPENING_BAND: usize = 4; // 2 bytes
 const OPENS: usize = 8;
-const LAST_TIME: usize = 16;
+const SLOT_NUMBER: usize = 16; // the slot of the latest reading, counted from opening
 const TODAY: usize = 24;
 const PENDING: usize = 32;
 const TEAM: usize = 40;
 const HOLDERS: usize = 48;
 const PLATFORM: usize = 56;
-const SECONDS: usize = 64; // 256 x 4 bytes
-const PAST: usize = SECONDS + BANDS * 4; // 1024 x 1 byte
+const SLOTS: usize = 64; // 256 x 4 bytes, today's finished slots in each band
+const PAST: usize = SLOTS + BANDS * 4; // 1024 x 1 byte
 const CHECK_TAG: u8 = 0xC1;
 const DAY_TAG: u8 = 0xD1;
 
@@ -105,16 +107,15 @@ pub struct Check<'a>(&'a mut [u8]);
 impl<'a> Check<'a> {
     pub const SIZE: usize = PAST + HISTORY as usize;
 
-    /// Sets up a zeroed buffer. The price can't move before `opens`, so the opening price is the first reading.
+    /// Sets up a zeroed buffer. Marks start from the opening price.
     pub fn create(b: &'a mut [u8], opens: u64, opening_root: u128) -> Res<Self> {
         if b.len() != Self::SIZE || b[TAG] != 0 { return Err(Error::BadAccount); }
         let band = band_of_root(opening_root)?;
         b[TAG] = CHECK_TAG;
         b[OPENING_BAND..OPENING_BAND + 2].copy_from_slice(&band.to_le_bytes());
-        b[LAST_BAND] = near_opening(band, band);
-        b[MARK] = b[LAST_BAND];
+        b[LATEST] = near_opening(band, band);
+        b[MARK] = b[LATEST];
         set(b, OPENS, opens);
-        set(b, LAST_TIME, opens);
         Ok(Self(b))
     }
     pub fn load(b: &'a mut [u8]) -> Res<Self> {
@@ -135,20 +136,26 @@ impl<'a> Check<'a> {
     fn day_at(&self, now: u64) -> Res<u64> { Ok(now.checked_sub(get(self.0, OPENS)).ok_or(Error::NotOpen)? / DAY) }
     fn start_of(&self, day: u64) -> u64 { get(self.0, OPENS) + day * DAY }
 
-    fn add_seconds(&mut self, band: u8, seconds: u64) {
-        let at = SECONDS + band as usize * 4;
+    fn slots_in(&self, band: usize) -> u32 {
         let mut x = [0; 4];
-        x.copy_from_slice(&self.0[at..at + 4]);
-        self.0[at..at + 4].copy_from_slice(&(u32::from_le_bytes(x) + seconds as u32).to_le_bytes());
+        x.copy_from_slice(&self.0[SLOTS + band * 4..SLOTS + band * 4 + 4]);
+        u32::from_le_bytes(x)
+    }
+    /// Counts the slot in progress, once nobody can add a reading to it any more.
+    fn finish_slot(&mut self) {
+        let low = self.0[LOW];
+        if low == 0 { return; }
+        let (at, n) = (SLOTS + low as usize * 4, self.slots_in(low as usize) + 1);
+        self.0[at..at + 4].copy_from_slice(&n.to_le_bytes());
+        self.0[MARK] = self.0[MARK].max(low);
+        self.0[LATEST] = low;
+        self.0[LOW] = 0;
     }
     /// The highest band where at least 12 hours were spent at or above it, or 0.
     fn day_band(&self) -> u8 {
         let mut above = 0u64;
         for band in (1..BANDS).rev() {
-            let at = SECONDS + band * 4;
-            let mut x = [0; 4];
-            x.copy_from_slice(&self.0[at..at + 4]);
-            above += u32::from_le_bytes(x) as u64;
+            above += self.slots_in(band) as u64;
             if above >= NEED { return band as u8; }
         }
         0
@@ -157,9 +164,10 @@ impl<'a> Check<'a> {
     fn close_until(&mut self, day: u64) {
         let today = self.today();
         if day <= today { return; }
+        self.finish_slot(); // a slot in progress always belongs to today
         let band = self.day_band();
         self.0[PAST + (today % HISTORY) as usize] = band;
-        self.0[SECONDS..PAST].fill(0);
+        self.0[SLOTS..PAST].fill(0);
         let empty_from = (today + 1).max(day.saturating_sub(HISTORY));
         for d in empty_from..day { self.0[PAST + (d % HISTORY) as usize] = 0; }
         set(self.0, TODAY, day);
@@ -167,23 +175,17 @@ impl<'a> Check<'a> {
 
     /// Records the pool's price. Safe for anyone to call at any time after trading opens.
     pub fn record(&mut self, now: u64, root: u128) -> Res<()> {
-        let last = get(self.0, LAST_TIME);
-        self.day_at(now)?;
-        let now = now.max(last); // a clock that goes backwards adds nothing
+        let since = now.checked_sub(get(self.0, OPENS)).ok_or(Error::NotOpen)?;
         let mut o = [0; 2];
         o.copy_from_slice(&self.0[OPENING_BAND..OPENING_BAND + 2]);
         let band = near_opening(band_of_root(root)?, u16::from_le_bytes(o));
-        let standing = band.min(self.0[LAST_BAND]);
-        let counted = (now - last).min(MAX_GAP);
-        let day = self.day_at(now)?;
-        // The counted seconds are the ones just before `now`. Some may belong to the day before.
-        let before_midnight = self.start_of(day).saturating_sub(now - counted).min(counted);
-        if before_midnight > 0 && self.today() + 1 == day { self.add_seconds(standing, before_midnight); }
-        self.close_until(day);
-        self.add_seconds(standing, counted - before_midnight);
-        set(self.0, LAST_TIME, now);
-        self.0[LAST_BAND] = band;
-        self.0[MARK] = self.0[MARK].max(band);
+        // If the clock goes backwards, the reading joins the slot in progress. It can't reopen a finished one.
+        let last = get(self.0, SLOT_NUMBER);
+        let slot = (since / SLOT).max(last).max(self.today() * SLOTS_PER_DAY);
+        if slot > last { self.finish_slot(); }
+        self.close_until(slot / SLOTS_PER_DAY);
+        set(self.0, SLOT_NUMBER, slot);
+        self.0[LOW] = if self.0[LOW] == 0 { band } else { self.0[LOW].min(band) };
         Ok(())
     }
 
@@ -194,10 +196,11 @@ impl<'a> Check<'a> {
         Ok(())
     }
 
-    /// Books fees that just arrived. Must follow a `record` at the same moment, so the mark includes today's price.
+    /// Books fees that just arrived, at the highest finished slot since the last collection. The slot in progress
+    /// is left out: its price could be a spike that nobody has had the chance to contradict yet.
     /// `day` is only needed when something arrived.
     pub fn collect(&mut self, received: u64, day: Option<&mut Day>) -> Res<()> {
-        if received == 0 { self.0[MARK] = self.0[LAST_BAND]; return Ok(()); }
+        if received == 0 { self.0[MARK] = self.0[LATEST]; return Ok(()); }
         let day = day.ok_or(Error::BadAccount)?;
         if day.day() != self.today() { return Err(Error::BadAccount); }
         let platform = received / 6;
@@ -205,7 +208,7 @@ impl<'a> Check<'a> {
         add(self.0, PLATFORM, platform)?;
         add(self.0, PENDING, team)?;
         add(day.0, AMOUNTS + self.0[MARK] as usize * 8, team)?;
-        self.0[MARK] = self.0[LAST_BAND];
+        self.0[MARK] = self.0[LATEST];
         Ok(())
     }
 

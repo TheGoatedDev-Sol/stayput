@@ -25,7 +25,7 @@ impl Coin {
         while self.days.len() as u64 <= today { let mut d = vec![0; Day::SIZE]; Day::create(&mut d, self.days.len() as u64, &[7; 32]).unwrap(); self.days.push(d); }
         Check::load(&mut self.check).unwrap().collect(amount, Some(&mut Day::load(&mut self.days[today as usize]).unwrap())).unwrap();
     }
-    /// `hours` at one price, read every 60 seconds.
+    /// `hours` at one price, read every 60 seconds, so two readings a slot.
     fn hold(&mut self, hours: u64, root: u128) { for _ in 0..hours * 60 { self.now += 60; self.read(root); } }
     fn settle(&mut self, day: usize) -> Res<bool> { Check::load(&mut self.check).unwrap().settle(&mut Day::load(&mut self.days[day]).unwrap()) }
     fn money(&mut self) -> (u64, u64, u64, u64) { let c = self.c(); (c.pending(), c.owed_team(), c.owed_holders(), c.owed_platform()) }
@@ -64,33 +64,51 @@ fn recovery_needs_three_good_days() {
     c.hold(24, ROOT); c.settle(0).unwrap(); assert_eq!(c.money().1, 2_500);
 }
 #[test]
-fn exactly_twelve_hours_is_enough() {
-    // The gap in which the price changes counts as low, so the rise has to come one minute before noon.
-    for (rise, good) in [(12 * 3600 - 60, true), (12 * 3600, false)] {
+fn exactly_360_slots_are_enough() {
+    // Exact numbers on purpose, so changing a constant fails here.
+    for (low, good) in [(360, true), (361, false)] {
         let mut c = Coin::new();
-        while c.now < OPEN + rise { c.now += 60; c.read(at(3, 10)); }
-        while c.now < OPEN + DAY { c.now += 60; c.read(ROOT); }
+        for slot in 0..720 { c.now = OPEN + slot * 120 + 7; c.read(if slot < low { at(3, 10) } else { ROOT }); }
+        c.now = OPEN + 86_400; c.read(ROOT);
         assert_eq!(good_day(c.c().past(0), 24), good);
     }
 }
 #[test]
-fn separated_spikes_do_nothing() {
-    let mut c = Coin::new(); c.hold(24, at(3, 10));
-    for _ in 0..1440 { c.now += 30; c.read(ROOT * 9); c.now += 30; c.read(at(3, 10)); }
-    assert!(!good_day(c.c().past(1), 24));
+fn one_honest_reading_per_slot_beats_any_spikes() {
+    // The cheater records a spike right after every honest reading and right before the next one.
+    let mut c = Coin::new();
+    for slot in 0..1440 {
+        let t = OPEN + slot * 120; c.now = t; c.read(ROOT * 9); c.now = t + 60; c.read(at(3, 10)); c.read(ROOT * 9); c.now = t + 119; c.read(ROOT * 9);
+    }
+    c.now += 1; c.read(at(3, 10));
+    assert!(!good_day(c.c().past(0), 24) && !good_day(c.c().past(1), 24));
+    assert_eq!(c.c().mark(), 24);
+}
+#[test]
+fn a_spike_cannot_raise_the_mark() {
+    let mut c = Coin::new(); c.hold(1, ROOT);
+    c.read(ROOT * 3); assert_eq!(c.c().mark(), 24); c.collect(600); assert_eq!(c.c().mark(), 24);     // spike and collect at once
+    c.now += 60; c.read(ROOT); c.now += 60; c.read(ROOT); assert_eq!(c.c().mark(), 24);                // and it doesn't linger
+}
+#[test]
+fn one_dip_cannot_lower_the_mark() {
+    let mut c = Coin::new(); for _ in 0..4 { c.now += 60; c.read(ROOT * 2); }                          // two slots at 4x the price
+    assert_eq!(c.c().mark(), 40); c.collect(600);
+    c.now += 60; c.read(at(1, 3)); c.now += 60; c.read(at(1, 3)); assert_eq!(c.c().mark(), 40);
+    c.collect(600); c.now += 120; c.read(at(1, 3)); assert_eq!(c.c().mark(), 12);
 }
 #[test]
 fn gaps_and_silence_count_as_bad() {
     let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600);
-    for _ in 0..200 { c.now += 300; c.read(ROOT); }                          // one reading every 5 minutes is too few
+    for _ in 0..300 { c.now += 300; c.read(ROOT); }                          // one reading every 5 minutes is too few
     assert_eq!(c.c().past(0), 0);
     let mut c = Coin::new(); c.hold(1, ROOT); c.collect(600); c.now = OPEN + 6 * DAY + GRACE - 1;
     let n = c.now; c.c().close_days(n).unwrap(); c.settle(0).unwrap(); assert_eq!(c.money().2, 0);
     c.c().close_days(n + 1).unwrap(); c.settle(0).unwrap(); assert_eq!(c.money(), (250, 0, 250, 100));
 }
 #[test]
-fn marks_use_the_highest_price_since_collecting() {
-    let mut c = Coin::new(); c.now += 60; c.read(ROOT * 2); c.now += 60; c.read(at(1, 3));
+fn marks_use_the_highest_slot_since_collecting() {
+    let mut c = Coin::new(); c.now += 1; c.read(ROOT * 2); c.now += 120; c.read(at(1, 3)); c.now += 120; c.read(at(1, 3));
     assert_eq!(c.c().mark(), 40); c.collect(600); assert!(c.c().mark() < 24);
 }
 #[test]
@@ -100,10 +118,12 @@ fn collecting_needs_the_right_day() {
     assert_eq!(c.c().collect(0, None), Ok(())); assert_eq!(c.money(), (0, 0, 0, 0));
 }
 #[test]
-fn clock_going_backwards_adds_nothing() {
+fn clock_going_backwards_changes_no_finished_slot() {
     let mut c = Coin::new(); c.hold(2, ROOT); let before = c.check.clone();
-    let n = c.now; c.c().record(n - 50, ROOT).unwrap(); assert_eq!(before, c.check);
+    let n = c.now; c.c().record(n - 5_000, ROOT).unwrap(); assert_eq!(before, c.check);
     assert_eq!(c.c().record(OPEN - 1, ROOT), Err(Error::NotOpen));
+    c.c().close_days(OPEN + 86_400 + 600).unwrap(); c.now = OPEN + 80_000; c.read(ROOT);           // a late reading of a closed day
+    assert_eq!((c.c().today(), c.c().past(0)), (1, 0));
 }
 #[test]
 fn very_old_fees_go_to_holders() {
@@ -122,17 +142,6 @@ fn wrong_buffers_are_refused() {
     assert!(Check::load(&mut b).is_err()); assert!(Check::load(&mut a[1..]).is_err());
 }
 #[test]
-fn one_second_short_of_twelve_hours_is_bad() {
-    // Exact numbers on purpose, so changing a constant fails here.
-    for (low, good) in [(43_200, true), (43_201, false)] {
-        let mut c = Coin::new();
-        while c.now < OPEN + low { c.now = (c.now + 100).min(OPEN + low); c.read(at(3, 10)); }
-        c.read(ROOT);                                                        // same second, so no low gap
-        while c.now < OPEN + 86_400 { c.now = (c.now + 100).min(OPEN + 86_400); c.read(ROOT); }
-        assert_eq!(good_day(c.c().past(0), 24), good);
-    }
-}
-#[test]
 fn days_can_be_closed_ten_minutes_after_they_end() {
     let mut c = Coin::new();
     c.c().close_days(OPEN + 86_400 + 599).unwrap(); assert_eq!(c.c().today(), 0);
@@ -146,4 +155,21 @@ fn reused_history_is_wiped() {
     let mut c = Coin::new(); c.hold(24 * 5, ROOT);
     c.c().close_days(OPEN + 1_000_000 * 86_400 + 600).unwrap();                // thousands of years, still quick
     for d in 1_000_000 - 1_024..1_000_000 { assert_eq!(c.c().past(d), 0); }
+}
+#[test]
+fn the_last_slot_of_a_silent_day_still_counts() {
+    let mut c = Coin::new(); for slot in 360..720 { c.now = OPEN + slot * 120; c.read(ROOT); }
+    c.c().close_days(OPEN + 86_400 + 600).unwrap(); assert_eq!(c.c().past(0), 24);
+}
+#[test]
+fn old_timestamps_add_nothing_to_the_next_day() {
+    let mut c = Coin::new(); c.c().close_days(OPEN + 86_400 + 600).unwrap();
+    for slot in 0..5 { c.now = OPEN + slot * 120; c.read(ROOT); }                                     // all join one slot
+    for slot in 721..720 + 359 { c.now = OPEN + slot * 120; c.read(ROOT); }
+    c.now = OPEN + 2 * 86_400; c.read(ROOT); assert_eq!(c.c().past(1), 0);                            // 359 slots, one short
+}
+#[test]
+fn collecting_nothing_still_moves_the_mark_on() {
+    let mut c = Coin::new(); c.read(ROOT * 2); c.now += 120; c.read(ROOT); c.now += 120; c.read(ROOT);
+    assert_eq!(c.c().mark(), 40); c.c().collect(0, None).unwrap(); assert_eq!(c.c().mark(), 24);
 }

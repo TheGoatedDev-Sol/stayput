@@ -20,7 +20,7 @@ fn main() {
         let mood = r.below(4);
         while now < open + 24 * DAY {
             // Mostly regular readings, sometimes short, long or very long gaps.
-            now += match r.below(1000) { 0..=1 => r.below(3 * DAY), 2..=8 => r.below(3600), 9..=60 => r.below(5), _ => 90 + r.below(35) };
+            now += match r.below(1000) { 0..=1 => r.below(3 * DAY), 2..=8 => r.below(3600), 9..=100 => r.below(5), _ => 60 + r.below(90) };
             let up = r.below(if mood == 0 { 2 } else { 1000 }); // some coins jump around at every reading
             if up == 0 { root = root0 * (300 + r.below(1500) as u128) / 1000; } else { root = root * (9990 + r.below(21) as u128) / 10000; }
             root = root.clamp(root0 / 2, root0 * 1000);
@@ -28,7 +28,7 @@ fn main() {
             match r.below(400) {
                 0 => { c.close_days(now).unwrap(); writeln!(out, "X {now}").unwrap(); }
                 1..=20 => {
-                    c.record(now, root).unwrap(); let amount = r.below(1_000_000_000_000);
+                    c.record(now, root).unwrap(); let amount = if r.below(6) == 0 { 0 } else { r.below(1_000_000_000_000) };
                     let today = c.today();
                     let d = days.entry(today).or_insert_with(|| { let mut b = vec![0; Day::SIZE]; Day::create(&mut b, today, &[0; 32]).unwrap(); b });
                     c.collect(amount, Some(&mut Day::load(d).unwrap())).unwrap(); writeln!(out, "C {now} {root} {amount}").unwrap();

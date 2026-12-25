@@ -18,7 +18,8 @@ export const now = () => Number(env.svm.getClock().unixTimestamp);
 export const setTime = t => { const c = env.svm.getClock(); c.unixTimestamp = BigInt(t); env.svm.setClock(c); };
 export const fund = (k, sol) => env.svm.airdrop(addr(k), BigInt(Math.round(sol * SOL)));
 export function start(ours, file) {
-  env.svm = new LiteSVM().withNativeMints().withBlockhashCheck(false).withTransactionHistory(0n);   // lets a test resend one signed reading many times setTime(Math.floor(Date.now() / 1000));
+  env.svm = new LiteSVM().withNativeMints().withBlockhashCheck(false).withTransactionHistory(0n);   // lets a test resend one signed reading many times
+  setTime(Math.floor(Date.now() / 1000));
   env.svm.addProgram(addr(DAMM), fs.readFileSync("local/cp_amm.so")); env.svm.addProgram(addr(ours), fs.readFileSync(file));
   fund(payer.publicKey, 1000); fund(thief.publicKey, 100);
 }

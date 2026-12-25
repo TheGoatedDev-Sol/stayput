@@ -17,6 +17,7 @@ mod wsol { super::declare_id!("So11111111111111111111111111111111111111112"); }
 
 const SUPPLY: u64 = 1_000_000_000_000_000; // 1 billion coins, 6 decimals
 const HALF: u64 = SUPPLY / 2;
+const WINDOW: u64 = 48 * 3600;
 const TRADING_DELAY: u64 = 600; // seconds after launch, so everyone can have their coins first
 const REFUND_AFTER: u64 = 3 * 24 * 3600; // launching stops and refunds start this long after the window closes
 const START_CAP: u64 = 2_000_000_000; // 2 SOL
@@ -44,6 +45,8 @@ const PLATFORM: Pubkey = Pubkey::new_from_array(*b"stay put test platform addres
 
 type Res<T> = Result<T, ProgramError>;
 fn logic(e: price_check::Error) -> ProgramError { ProgramError::Custom(LOGIC + e as u32) }
+/// Refuses a negative clock instead of reading it as a huge number.
+fn now() -> Res<u64> { u64::try_from(Clock::get()?.unix_timestamp).map_err(|_| ProgramError::InvalidArgument) }
 fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(ProgramError::Custom(code)) } }
 
 /// Layout: launched 0, team 1..33, id 33..41, end 41..49, total 49..57, team SOL 57..65, pool 65..97, position 97..129.
@@ -111,7 +114,7 @@ fn open(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     create(team.key, &[], l, &[b"launch", team.key.as_ref(), n, &[bump]], LAUNCH_SIZE, *id, a)?;
     l.try_borrow_mut_data()?[1..33].copy_from_slice(team.key.as_ref());
     set(l, 33, arg64(d, 0)?)?;
-    set(l, 41, Clock::get()?.unix_timestamp as u64 + arg64(d, 8)?)
+    set(l, 41, now()? + WINDOW)
 }
 
 /// Accounts: buyer, launch, vault, receipt, system. The same limits as `proofs/Launchpad/Window.lean`.
@@ -120,7 +123,7 @@ fn buy(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     if !buyer.is_signer { return Err(ProgramError::MissingRequiredSignature); }
     ours(id, l)?;
     need(*vault.key == derive(id, b"vault", l.key).0, WRONG_ACCOUNT)?;
-    need((Clock::get()?.unix_timestamp as u64) < get(l, 41)?, WINDOW_CLOSED)?;
+    need(now()? < get(l, 41)?, WINDOW_CLOSED)?;
     let (key, bump) = Pubkey::find_program_address(&[b"buy", l.key.as_ref(), buyer.key.as_ref()], id);
     need(*receipt.key == key, WRONG_ACCOUNT)?;
     if receipt.owner != id {
@@ -147,7 +150,7 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     else { return Err(ProgramError::NotEnoughAccountKeys) };
     ours(id, l)?;
     need(l.try_borrow_data()?[0] == 0, ALREADY_DONE)?;
-    let now = Clock::get()?.unix_timestamp as u64;
+    let now = now()?;
     need(now >= get(l, 41)?, WINDOW_OPEN)?;
     need(now < get(l, 41)? + REFUND_AFTER, TOO_LATE)?;
     let ((vk, vb), (mk, mb), (nk, nb)) = (derive(id, b"vault", l.key), derive(id, b"mint", l.key), derive(id, b"nft", l.key));
@@ -236,7 +239,7 @@ fn refund(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     let [l, receipt, buyer, vault, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
     ours(id, l)?;
     need(l.try_borrow_data()?[0] == 0, ALREADY_DONE)?;
-    need(Clock::get()?.unix_timestamp as u64 >= get(l, 41)? + REFUND_AFTER, TOO_EARLY)?;
+    need(now()? >= get(l, 41)? + REFUND_AFTER, TOO_EARLY)?;
     let (vk, vb) = derive(id, b"vault", l.key);
     let key = Pubkey::find_program_address(&[b"buy", l.key.as_ref(), buyer.key.as_ref()], id).0;
     need(*receipt.key == key && receipt.owner == id && *vault.key == vk, WRONG_ACCOUNT)?;
@@ -254,31 +257,45 @@ fn check_of(id: &Pubkey, l: &AccountInfo, check: &AccountInfo) -> ProgramResult 
 fn root_price(pool: &AccountInfo) -> Res<u128> {
     need(*pool.owner == damm::ID, WRONG_ACCOUNT)?;
     let d = pool.try_borrow_data()?;
-    let at = |i: usize| -> Res<u128> { Ok(u128::from_le_bytes(d.get(i..i + 16).ok_or(ProgramError::InvalidAccountData)?.try_into().unwrap())) };
+    let at = |i: usize| -> Res<u128> { Ok(u128::from_le_bytes(d.get(i..i + 16).ok_or(ProgramError::Custom(UNREADABLE_POOL))?.try_into().unwrap())) };
     need(d.get(..8) == Some(&[241, 154, 109, 4, 17, 177, 109, 188]) && at(424)? == MIN_SQRT_PRICE && at(440)? == MAX_SQRT_PRICE, UNREADABLE_POOL)?;
-    at(456)
+    let root = at(456)?;
+    need((MIN_SQRT_PRICE..=MAX_SQRT_PRICE).contains(&root), UNREADABLE_POOL)?;
+    Ok(root)
 }
-fn take_reading(id: &Pubkey, l: &AccountInfo, check: &AccountInfo, pool: &AccountInfo) -> ProgramResult {
+/// Checks the accounts and reads the coin's own pool.
+fn read_pool(id: &Pubkey, l: &AccountInfo, check: &AccountInfo, pool: &AccountInfo) -> Res<u128> {
     ours(id, l)?;
     check_of(id, l, check)?;
     need(l.try_borrow_data()?[65..97] == pool.key.to_bytes(), WRONG_ACCOUNT)?;
-    let root = root_price(pool)?;
-    Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.record(Clock::get()?.unix_timestamp as u64, root).map_err(logic)
+    root_price(pool)
 }
 
 /// Records the price. Anyone may call this at any time. Accounts: launch, check, pool.
 fn record(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     let [l, check, pool, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
-    take_reading(id, l, check, pool)
+    let root = read_pool(id, l, check, pool)?;
+    Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.record(now()?, root).map_err(logic)
 }
 
-/// Records the price, collects the pool's fees and books them at the right mark. Anyone may call this.
+/// Records the price (if it can be read), collects the pool's fees and books them at the right mark. Anyone may call this.
 /// Accounts: payer, launch, check, day, system, Meteora, then Meteora's `claim_position_fee` accounts.
 fn collect(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     let [payer, l, check, day, _, meteora, claim @ ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
     let claim = claim.get(..15).ok_or(ProgramError::NotEnoughAccountKeys)?;
     need(*meteora.key == damm::ID, WRONG_ACCOUNT)?;
-    take_reading(id, l, check, &claim[1])?;
+    let price = read_pool(id, l, check, &claim[1]);
+    {
+        let mut c = check.try_borrow_mut_data()?;
+        let mut c = Check::load(&mut c).map_err(logic)?;
+        match price {
+            Ok(root) => c.record(now()?, root).map_err(logic)?,
+            // Meteora changed its layout. The fees are still collected, at the last known mark, so they can't get
+            // stuck in the pool. Without readings the days are bad, so they end up with holders.
+            Err(ProgramError::Custom(UNREADABLE_POOL)) => c.close_days(now()?).map_err(logic)?,
+            Err(e) => return Err(e),
+        }
+    }
     // Only the position made at launch. A stranger could give the vault another, empty one, and collecting from
     // that would lower the mark without collecting the real fees.
     need(l.try_borrow_data()?[97..129] == claim[2].key.to_bytes(), WRONG_ACCOUNT)?;
@@ -316,7 +333,7 @@ fn settle(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
         let (mut c, mut d) = (Check::load(&mut c).map_err(logic)?, Day::load(&mut d).map_err(logic)?);
         let key = Pubkey::find_program_address(&[b"day", l.key.as_ref(), &d.day().to_le_bytes()], id).0;
         need(*day.key == key && d.payer() == payer.key.to_bytes(), WRONG_ACCOUNT)?;
-        c.close_days(Clock::get()?.unix_timestamp as u64).map_err(logic)?;
+        c.close_days(now()?).map_err(logic)?;
         c.settle(&mut d).map_err(logic)?
     };
     if finished {

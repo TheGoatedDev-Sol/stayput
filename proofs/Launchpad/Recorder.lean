@@ -1,92 +1,101 @@
 import Launchpad.Vault
 /-! # Reading the price once a minute
 Meteora can't run our code on every trade, so anyone may record the pool's price at any time.
-A reading is a time in seconds and a price. Between two readings only the lower price counts, and
-one gap adds at most 120 seconds. -/
+Time is cut into fixed two-minute slots. A slot counts at the lowest price anyone recorded in it.
+A slot nobody recorded counts for nothing. -/
 namespace Launchpad
 
-structure Reading where
-  time : Nat
-  price : Nat
+/-- The prices recorded in one two-minute slot. -/
+abbrev Slot := List Nat
 
-/-- Seconds counted for the gap between two readings. -/
-def credit (a b : Reading) : Nat := min (b.time - a.time) 120
+/-- A slot is good when someone recorded it and every reading was at or above the line. -/
+def slotGood (line : Nat) (s : Slot) : Bool := !s.isEmpty && s.all (line ≤ ·)
 
-/-- Seconds counted at or above the line. -/
-def secondsAbove (line : Nat) : List Reading → Nat
-  | a :: b :: rest => (if line ≤ min a.price b.price then credit a b else 0) + secondsAbove line (b :: rest)
-  | _ => 0
+/-- How many slots of the day were good. -/
+def goodSlots (line : Nat) (day : List Slot) : Nat := day.countP (slotGood line)
 
-/-- Seconds counted at any price. -/
-def secondsCounted : List Reading → Nat
-  | a :: b :: rest => credit a b + secondsCounted (b :: rest)
-  | _ => 0
+/-- One honest reading below the line spoils its slot, whatever else was recorded in it. -/
+theorem one_honest_reading_is_enough (line p : Nat) (s : Slot) (h : p ∈ s) (low : p < line) :
+    slotGood line s = false := by
+  cases hb : slotGood line s with
+  | false => rfl
+  | true =>
+    simp only [slotGood, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hb
+    have := hb.2 p h; omega
 
-/-- No two neighbouring readings are both at or above the line. -/
-def neverTwiceInARow (line : Nat) : List Reading → Prop
-  | a :: b :: rest => (a.price < line ∨ b.price < line) ∧ neverTwiceInARow line (b :: rest)
-  | _ => True
+/-- With one honest reading in every slot, a coin that stays below the line can't be made to look good.
+It doesn't matter how many spikes there are, how high they go or how they are timed. -/
+theorem spikes_count_nothing (line : Nat) (day : List Slot) (honest : ∀ s ∈ day, ∃ p ∈ s, p < line) :
+    goodSlots line day = 0 := by
+  unfold goodSlots
+  rw [List.countP_eq_zero]
+  intro s hs
+  obtain ⟨p, hp, hl⟩ := honest s hs
+  simp [one_honest_reading_is_enough line p s hp hl]
 
-/-- Spikes count for nothing if someone records a normal price between them, however high they go. -/
-theorem separated_spikes_count_nothing (line : Nat) (rs : List Reading) (h : neverTwiceInARow line rs) :
-    secondsAbove line rs = 0 := by
-  induction rs with
-  | nil => rfl
-  | cons a rest ih =>
-    cases rest with
-    | nil => rfl
-    | cons b rest =>
-      obtain ⟨h1, h2⟩ := h
-      have hm : ¬ line ≤ min a.price b.price := by omega
-      simp only [secondsAbove, hm, ite_false, Nat.zero_add]
-      exact ih h2
+/-- A day never counts more than its own slots, however often people record. -/
+theorem never_more_than_the_day (line : Nat) (day : List Slot) : goodSlots line day ≤ day.length :=
+  List.countP_le_length
 
-/-- Readings in time order. -/
-def ordered : List Reading → Prop
-  | a :: b :: rest => a.time ≤ b.time ∧ ordered (b :: rest)
-  | _ => True
+/-- One bad reading, wherever it is pushed in, costs the team at most one slot. -/
+theorem one_dip_costs_at_most_one_slot (line dip : Nat) (before after : List Slot) (s : Slot) :
+    goodSlots line (before ++ s :: after) ≤ goodSlots line (before ++ (dip :: s) :: after) + 1 := by
+  unfold goodSlots
+  simp only [List.countP_append, List.countP_cons]
+  split <;> split <;> omega
 
-/-- The time counted never exceeds the time that passed, so recording more often can't add time. -/
-theorem counted_never_exceeds_elapsed (a : Reading) (rs : List Reading) (h : ordered (a :: rs)) :
-    a.time + secondsCounted (a :: rs) ≤ ((a :: rs).getLast (List.cons_ne_nil _ _)).time := by
-  induction rs generalizing a with
-  | nil => simp [secondsCounted]
-  | cons b rest ih =>
-    obtain ⟨h1, h2⟩ := h
-    have := ih b h2
-    rw [List.getLast_cons (List.cons_ne_nil _ _)]
-    simp only [secondsCounted, credit]
-    omega
+/-! ## Marks
+A slot's own price is its lowest reading. Fees are marked at the highest slot price since the last collection.
+The slot still in progress doesn't count yet, because an honest reading may still come. -/
 
-/-- An extra low reading, pushed in between two good ones, costs the team at most two minutes. -/
-theorem one_dip_costs_at_most_two_minutes (line : Nat) (a dip b : Reading) (rest : List Reading) :
-    secondsAbove line (a :: b :: rest) ≤ secondsAbove line (a :: dip :: b :: rest) + 120 := by
-  simp only [secondsAbove, credit]
-  split <;> omega
+/-- `low` is the lowest reading of a slot. -/
+def isLow (low : Nat) (s : Slot) : Prop := low ∈ s ∧ ∀ p ∈ s, low ≤ p
 
-/-! ## Marks -/
-
-/-- Fees are marked at the highest price read since they were last collected. -/
-def markOf (atLastCollect : Nat) (since : List Nat) : Nat := since.foldl max atLastCollect
+def markOf (start : Nat) (lows : List Nat) : Nat := lows.foldl max start
 
 theorem mark_at_least_start (start : Nat) (ps : List Nat) : start ≤ markOf start ps := by
   induction ps generalizing start with
   | nil => exact Nat.le_refl _
   | cons p ps ih => exact Nat.le_trans (Nat.le_max_left start p) (ih (max start p))
 
-/-- Nobody can get a mark below a price that was read, by waiting for a crash or pushing the price down. -/
-theorem mark_never_below_a_reading (start : Nat) (ps : List Nat) (p : Nat) (h : p ∈ ps) :
-    p ≤ markOf start ps := by
-  induction ps generalizing start with
+theorem mark_at_least_every_slot (start : Nat) (lows : List Nat) (p : Nat) (h : p ∈ lows) :
+    p ≤ markOf start lows := by
+  induction lows generalizing start with
   | nil => cases h
   | cons q ps ih =>
     cases h with
     | head => exact Nat.le_trans (Nat.le_max_right start p) (mark_at_least_start _ ps)
     | tail _ h => exact ih (max start q) h
 
+theorem mark_at_most (start top : Nat) (lows : List Nat) (h0 : start ≤ top) (h : ∀ p ∈ lows, p ≤ top) :
+    markOf start lows ≤ top := by
+  induction lows generalizing start with
+  | nil => exact h0
+  | cons q ps ih =>
+    exact ih (max start q) (Nat.max_le.mpr ⟨h0, h q (List.mem_cons_self ..)⟩)
+      (fun p hp => h p (List.mem_cons_of_mem _ hp))
+
+/-- A spike can't raise the mark: with one honest reading in every slot, the mark is at most the highest
+honest reading (or the mark it started from). -/
+theorem spike_cannot_raise_the_mark (start top : Nat) (slots : List (Nat × Slot))
+    (lows : ∀ x ∈ slots, isLow x.1 x.2) (honest : ∀ x ∈ slots, ∃ p ∈ x.2, p ≤ top) (h0 : start ≤ top) :
+    markOf start (slots.map Prod.fst) ≤ top := by
+  apply mark_at_most _ _ _ h0
+  intro p hp
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨q, hq, hle⟩ := honest x hx
+  exact Nat.le_trans ((lows x hx).2 q hq) hle
+
+/-- One dip can't lower the mark: if any slot since the last collection was never below `price`,
+the mark is at least `price`. To lower it, someone has to push the price down in every slot. -/
+theorem one_dip_cannot_lower_the_mark (start price low : Nat) (s : Slot) (slots : List (Nat × Slot))
+    (hx : (low, s) ∈ slots) (hl : isLow low s) (high : ∀ p ∈ s, price ≤ p) :
+    price ≤ markOf start (slots.map Prod.fst) :=
+  Nat.le_trans (high low hl.1) (mark_at_least_every_slot _ _ low (List.mem_map.mpr ⟨(low, s), hx, rfl⟩))
+
 /-! ## One number per day -/
 
-/-- The highest band where at least `need` seconds were spent at or above it. 0 means none. -/
+/-- The highest band where at least `need` slots were at or above it. 0 means none. -/
 def dayBand (above : Nat → Nat) (need : Nat) : Nat → Nat
   | 0 => 0
   | n + 1 => if need ≤ above (n + 1) then n + 1 else dayBand above need n
@@ -186,7 +195,8 @@ theorem thirteen_days_always_decide (mark : Nat) (days : List Nat) (h : 13 ≤ d
   · decide
   · simpa [Bucket.checksLeft] using h
 
-/-- More days never change a decision, so it doesn't matter when someone settles. -/
+/-- More days never change a decision. The program remembers 1,024 days, so settling later than that is
+different: fees that old go to holders. That limit is in the program, not in this model. -/
 theorem decision_is_final (mark : Nat) (days more : List Nat) (h : decideFee mark days ≠ .pending) :
     decideFee mark (days ++ more) = decideFee mark days := by
   unfold decideFee at *
@@ -195,7 +205,7 @@ theorem decision_is_final (mark : Nat) (days more : List Nat) (h : decideFee mar
   rw [List.foldl_append]
   exact congrArg Bucket.status (settled_is_final _ _ h)
 
-/-- If nobody records anything for five days, the fees go to holders. -/
+/-- Five days with too few readings send the fees to holders. -/
 theorem silence_pays_holders (mark : Nat) : decideFee mark [0, 0, 0, 0, 0] = .holders := by
   simp [decideFee, goodDay, Bucket.run, Bucket.tick, passes]
 
