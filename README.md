@@ -50,3 +50,7 @@ still profit from dumping, and payouts soften a loss rather than cover it. See [
 | [Open decisions](docs/open-decisions.md) | What still has to be settled before building |
 | [Proofs](proofs/README.md) | Lean 4 proofs of the accounting |
 | `research/` | Scripts and coin lists behind the backtest |
+
+## Contributing
+
+Ideas, attacks and pull requests are welcome. See [Contributing](CONTRIBUTING.md).
