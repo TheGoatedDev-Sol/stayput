@@ -59,10 +59,15 @@ adds no cheaper attack than the one described in [Price check](price-check.md). 
 **Outside liquidity.** Others can add liquidity and earn part of the fees, which lowers the team's and platform's
 income. They can also create other pools for the same token, on any design.
 
+## Tested
+
+In a [local test](../experiments/meteora-position/README.md) with Meteora's real program, a program could own the
+permanently locked position and collect its fees. Strangers couldn't collect them, and the locked liquidity couldn't be
+taken out. Fees already earned could still be collected after the pool was switched off.
+
 ## To check before building
 
-- Whether a program can own the locked position and claim its fees. The docs don't say.
-- What happens to locked fees if Meteora disables a pool.
+- Whether our program can create the pool itself. The test used an ordinary wallet for that step.
 - Meteora's licence is noncommercial. Using the deployed program is different from copying the code, but a lawyer
   should confirm.
 - Meteora's program was last deployed about 23 December 2026. Its newest version had no audit listed when checked.

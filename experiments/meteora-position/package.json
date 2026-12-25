@@ -1,0 +1,16 @@
+{
+  "name": "meteora-position-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@meteora-ag/cp-amm-sdk": "^1.6.0",
+    "@solana/kit": "^8.7.0",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "bn.js": "^5.2.5",
+    "litesvm": "^1.6.5"
+  }
+}
