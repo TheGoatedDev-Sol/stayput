@@ -3,6 +3,7 @@ import Launchpad.Vault
 import Launchpad.ProRata
 import Launchpad.TeamLock
 import Launchpad.Opening
+import Launchpad.PriceCheck
 import Launchpad.Limits
 /-! Prints what each main theorem rests on, plus worked numbers from the design. -/
 open Launchpad
@@ -11,7 +12,14 @@ open Launchpad
 #print axioms vault_solvent
 #print axioms always_settles
 #print axioms lasting_crash_pays_holders
-#print axioms recovery_pays_team
+#print axioms healthy_coin_pays_first_check
+#print axioms three_good_days_pay_team
+#print axioms held_half_settles_by_day_19
+#print axioms short_spike_cannot_pass
+#print axioms short_dip_cannot_fail
+#print axioms wash_cannot_release_old_fees
+#print axioms average_mark_is_broken
+#print axioms price_floor_is_a_quarter
 #print axioms abandon_pays_holders
 #print axioms never_overpays
 #print axioms dust_at_most_one_each

@@ -1,6 +1,6 @@
 /-! # Locked-fee vault
 Each deposit is a bucket: an amount, the price when it was earned (`mark`), days left
-before its first check, and failed checks so far. One `tick` is one day. -/
+before its first check, failed checks so far, and good days since the last failure. One `tick` is one day. -/
 namespace Launchpad
 
 inductive Status | pending | team | holders
@@ -11,20 +11,26 @@ structure Bucket where
   mark : Nat
   wait : Nat
   strikes : Nat
+  /-- Good days in a row since the last strike. -/
+  good : Nat
   status : Status
 deriving DecidableEq, Repr
 
-/-- A check passes when the day's average price is at least half the mark. -/
+/-- A check passes when the day's price is at least half the mark. -/
 def passes (price mark : Nat) : Prop := mark ≤ 2 * price
 instance (p m : Nat) : Decidable (passes p m) := by unfold passes; infer_instance
 
+/-- A bucket with no strikes is paid on its first good day. After any strike it needs three good
+days in a row. Five strikes send it to holders. -/
 def Bucket.tick (b : Bucket) (price : Nat) : Bucket :=
   match b.status with
   | .pending =>
     if b.wait > 0 then { b with wait := b.wait - 1 }
-    else if passes price b.mark then { b with status := .team }
-    else if b.strikes + 1 ≥ 5 then { b with strikes := b.strikes + 1, status := .holders }
-    else { b with strikes := b.strikes + 1 }
+    else if passes price b.mark then
+      if b.strikes = 0 ∨ b.good ≥ 2 then { b with status := .team }
+      else { b with good := b.good + 1 }
+    else if b.strikes ≥ 4 then { b with strikes := b.strikes + 1, good := 0, status := .holders }
+    else { b with strikes := b.strikes + 1, good := 0 }
   | _ => b
 
 def Bucket.run (b : Bucket) (prices : List Nat) : Bucket := prices.foldl Bucket.tick b
@@ -63,66 +69,102 @@ theorem abandon_keeps_settled (b : Bucket) (h : b.status ≠ .pending) : b.aband
   · contradiction
   · rfl
 
-/-- Money cannot get stuck: every bucket settles within its wait plus five checks. -/
-theorem always_settles (ps : List Nat) : ∀ b : Bucket, b.strikes < 5 →
-    b.wait + (5 - b.strikes) ≤ ps.length → (b.run ps).status ≠ .pending := by
+/-- Most checks a bucket can still need. -/
+def Bucket.checksLeft (b : Bucket) : Nat :=
+  if b.strikes = 0 then 13 else 3 * (5 - b.strikes) - b.good
+
+/-- Money cannot get stuck: every bucket settles within its wait plus `checksLeft`. -/
+theorem always_settles (ps : List Nat) : ∀ b : Bucket, b.strikes < 5 → b.good ≤ 2 →
+    b.wait + b.checksLeft ≤ ps.length → (b.run ps).status ≠ .pending := by
   induction ps with
-  | nil => intro b hs hl; simp at hl; omega
+  | nil =>
+    intro b hs hg hl
+    simp only [Bucket.checksLeft, List.length_nil] at hl
+    split at hl <;> omega
   | cons p ps ih =>
-    intro b hs hl
+    intro b hs hg hl
     by_cases hb : b.status = .pending
     · show ((b.tick p).run ps).status ≠ .pending
-      simp only [List.length_cons] at hl
+      simp only [Bucket.checksLeft, List.length_cons] at hl
       unfold Bucket.tick; rw [hb]; simp only
-      split
-      · apply ih <;> simp only <;> omega
-      · split
-        · rw [settled_is_final _ _ (by simp)]; simp
-        · split
-          · rw [settled_is_final _ _ (by simp)]; simp
-          · apply ih <;> simp only <;> omega
+      by_cases hw : b.wait > 0
+      · rw [ite_eq_left hw]
+        apply ih <;> simp only [Bucket.checksLeft] <;> (try split at hl) <;> (try split) <;> omega
+      · rw [ite_eq_right hw]
+        by_cases hp : passes p b.mark
+        · rw [ite_eq_left hp]
+          by_cases hr : b.strikes = 0 ∨ b.good ≥ 2
+          · rw [ite_eq_left hr, settled_is_final _ _ (by simp)]; simp
+          · rw [ite_eq_right hr]
+            apply ih <;> simp only [Bucket.checksLeft] <;> (try split at hl) <;> (try split) <;> omega
+        · rw [ite_eq_right hp]
+          by_cases h4 : b.strikes ≥ 4
+          · rw [ite_eq_left h4, settled_is_final _ _ (by simp)]; simp
+          · rw [ite_eq_right h4]
+            apply ih <;> simp only [Bucket.checksLeft] <;> (try split at hl) <;> (try split) <;> omega
     · rw [settled_is_final _ _ hb]; exact hb
 
-/-- If the price stays below half the mark, the team is never paid. -/
-theorem crash_never_pays_team (ps : List Nat) : ∀ b : Bucket, b.status ≠ .team →
-    (∀ p ∈ ps, ¬ passes p b.mark) → (b.run ps).status ≠ .team := by
+/-- Main rug result: if the price stays below half the mark, holders are paid on the fifth check. -/
+theorem lasting_crash_pays_holders (ps : List Nat) : ∀ b : Bucket, b.status = .pending →
+    b.strikes < 5 → b.wait + (5 - b.strikes) ≤ ps.length →
+    (∀ p ∈ ps, ¬ passes p b.mark) → (b.run ps).status = .holders := by
   induction ps with
-  | nil => intro b h _; exact h
+  | nil => intro b _ hs hl _; simp only [List.length_nil] at hl; omega
   | cons p ps ih =>
-    intro b h hp
+    intro b hb hs hl hp
     have hnp := hp p (List.mem_cons_self ..)
     have hrest : ∀ q ∈ ps, ¬ passes q b.mark := fun q hq => hp q (List.mem_cons_of_mem _ hq)
-    show ((b.tick p).run ps).status ≠ .team
-    unfold Bucket.tick
-    split
-    · repeat' split
-      · exact ih _ (by simp_all) hrest
-      · exact ih _ (by simp) hrest
-      · exact ih _ (by simp_all) hrest
-    · exact ih _ h hrest
+    simp only [List.length_cons] at hl
+    show ((b.tick p).run ps).status = .holders
+    unfold Bucket.tick; rw [hb]; simp only
+    by_cases hw : b.wait > 0
+    · rw [ite_eq_left hw]
+      exact ih _ rfl hs (by simp only; omega) hrest
+    · rw [ite_eq_right hw, ite_eq_right hnp]
+      by_cases h4 : b.strikes ≥ 4
+      · rw [ite_eq_left h4, settled_is_final _ _ (by simp)]
+      · rw [ite_eq_right h4]
+        exact ih _ rfl (by simp only; omega) (by simp only; omega) hrest
 
-/-- Main rug result: a crash that lasts through the checks pays holders. -/
-theorem lasting_crash_pays_holders (b : Bucket) (ps : List Nat)
-    (h0 : b.status = .pending) (hs : b.strikes = 0) (hl : b.wait + 5 ≤ ps.length)
-    (hp : ∀ p ∈ ps, ¬ passes p b.mark) : (b.run ps).status = .holders := by
-  have h1 := always_settles ps b (by omega) (by omega)
-  have h2 := crash_never_pays_team ps b (by simp [h0]) hp
-  cases h : (b.run ps).status <;> simp_all
+/-- Honest-team result: a coin that holds up is paid at its first check. -/
+theorem healthy_coin_pays_first_check (b : Bucket) (p : Nat) (h0 : b.status = .pending)
+    (hw : b.wait = 0) (hs : b.strikes = 0) (hp : passes p b.mark) : (b.tick p).status = .team := by
+  unfold Bucket.tick; rw [h0]; simp [hw, hp, hs]
 
-/-- Honest-team result: a passing check pays the team that day, after any earlier strikes. -/
-theorem recovery_pays_team (b : Bucket) (p : Nat) (h0 : b.status = .pending)
-    (hw : b.wait = 0) (hp : passes p b.mark) : (b.tick p).status = .team := by
-  unfold Bucket.tick; rw [h0]; simp [hw, hp]
+/-- Second chance: after any strikes, three good days in a row pay the team. -/
+theorem three_good_days_pay_team (b : Bucket) (p q r : Nat) (h0 : b.status = .pending)
+    (hw : b.wait = 0) (hp : passes p b.mark) (hq : passes q b.mark) (hr : passes r b.mark) :
+    (b.run [p, q, r]).status = .team := by
+  obtain ⟨a, m, w, s, g, st⟩ := b
+  simp only at h0 hw hp hq hr
+  subst h0 hw
+  by_cases hs : s = 0 ∨ 2 ≤ g
+  · have : (Bucket.mk a m 0 s g .pending).tick p = ⟨a, m, 0, s, g, .team⟩ := by
+      simp [Bucket.tick, hp, hs]
+    show ((((Bucket.mk a m 0 s g .pending).tick p).tick q).tick r).status = .team
+    rw [this]; rfl
+  · have h1 : (Bucket.mk a m 0 s g .pending).tick p = ⟨a, m, 0, s, g + 1, .pending⟩ := by
+      simp [Bucket.tick, hp, hs]
+    show ((((Bucket.mk a m 0 s g .pending).tick p).tick q).tick r).status = .team
+    rw [h1]
+    by_cases h2 : 2 ≤ g + 1
+    · have : (Bucket.mk a m 0 s (g + 1) .pending).tick q = ⟨a, m, 0, s, g + 1, .team⟩ := by
+        simp [Bucket.tick, hq, h2]
+      rw [this]; rfl
+    · have : (Bucket.mk a m 0 s (g + 1) .pending).tick q = ⟨a, m, 0, s, g + 2, .pending⟩ := by
+        have : ¬ s = 0 := fun h => hs (Or.inl h)
+        simp [Bucket.tick, hq, h2, this]
+      rw [this]; simp [Bucket.tick, hr]
 
-/-- The daily half (first check on day 1) is always settled by day 5. -/
-theorem daily_half_settles_by_day_5 (amount mark : Nat) (ps : List Nat) (h : 5 ≤ ps.length) :
-    ((Bucket.mk amount mark 0 0 .pending).run ps).status ≠ .pending :=
-  always_settles ps _ (by simp) (by simp only; omega)
+/-- The daily half (first check on day 1) is always settled by day 13. -/
+theorem daily_half_settles_by_day_13 (amount mark : Nat) (ps : List Nat) (h : 13 ≤ ps.length) :
+    ((Bucket.mk amount mark 0 0 0 .pending).run ps).status ≠ .pending :=
+  always_settles ps _ (by simp) (by simp) (by simp [Bucket.checksLeft]; omega)
 
-/-- The held half (first check on day 7) is always settled by day 11. -/
-theorem held_half_settles_by_day_11 (amount mark : Nat) (ps : List Nat) (h : 11 ≤ ps.length) :
-    ((Bucket.mk amount mark 6 0 .pending).run ps).status ≠ .pending :=
-  always_settles ps _ (by simp) (by simp only; omega)
+/-- The held half (first check on day 7) is always settled by day 19. -/
+theorem held_half_settles_by_day_19 (amount mark : Nat) (ps : List Nat) (h : 19 ≤ ps.length) :
+    ((Bucket.mk amount mark 6 0 0 .pending).run ps).status ≠ .pending :=
+  always_settles ps _ (by simp) (by simp) (by simp [Bucket.checksLeft]; omega)
 
 /-! ## Whole vault -/
 
@@ -142,7 +184,7 @@ structure Vault where
 def Vault.empty : Vault := ⟨0, []⟩
 
 def Vault.step (v : Vault) : Op → Vault
-  | .deposit a m w => ⟨v.received + a, ⟨a, m, w, 0, .pending⟩ :: v.buckets⟩
+  | .deposit a m w => ⟨v.received + a, ⟨a, m, w, 0, 0, .pending⟩ :: v.buckets⟩
   | .tick p => ⟨v.received, v.buckets.map (·.tick p)⟩
   | .abandon => ⟨v.received, v.buckets.map Bucket.abandon⟩
 

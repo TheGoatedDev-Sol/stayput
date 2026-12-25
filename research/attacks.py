@@ -1,0 +1,40 @@
+"""Attacks on the price check, using a constant-product pool. Dollar figures are illustrative."""
+from math import sqrt
+FEE=.0125; TEAM=.008
+S0,L0=50_000.,500e6           # opening SOL (in $) and tokens in the pool; the other 500M are held
+OPEN=S0/L0; K=S0*L0
+sol=lambda p:sqrt(K*p); tok=lambda p:sqrt(K/p)
+
+def wash(q):
+    """Same-day average mark. Real volume 1 at price 1, then a crash to q. The team wash-trades W at q
+    to drag the day's average mark down until q is 50% of it. Returns (W, profit) per $1 of real volume."""
+    W=max(0,(1-2*q)/q); return W, TEAM*(1+W)-FEE*W
+
+def spike(q,minutes,rule):
+    """Peak price (x mark) a spike must reach for a crashed coin at q to pass, or None if it can't."""
+    f=minutes/1440
+    if rule=="mean": return q+(.5-q)/f
+    if rule=="median": return .5 if f>=.5 else None
+
+def hold(q_mark,mark,sellers):
+    """Hold the price at the line (50% of mark) while `sellers` (share of supply) sell into it,
+    then unwind. Returns (capital needed, net cost). Prices are multiples of the opening price."""
+    p0=q_mark*mark*OPEN; line=.5*mark*OPEN
+    buy=sol(line)-sol(p0); got=tok(p0)-tok(line); extra=sellers*1e9
+    paid=(buy+extra*line)*(1+FEE); T=tok(line)+got+extra
+    back=(sol(line)-K/T)*(1-FEE)
+    return paid,paid-back
+
+if __name__=="__main__":
+    print("1. Wash trading to lower a same-day average mark (per $100k of real volume)")
+    for q in(.45,.4,.35,.3,.25,.2):
+        W,p=wash(q); print(f"   crash to {q:.0%}: wash ${W*1e5:>9,.0f}  team profit ${p*1e5:>7,.0f}  {'ATTACK PAYS' if p>0 else 'loses'}")
+    print("2. Short spike on a coin at 10% of its mark (peak needed, capital as multiple of pool SOL, round-trip fee)")
+    for m in(5,30,60,180,719,720):
+        k=spike(.1,m,"mean"); c=sqrt(k/.1)-1; md=spike(.1,m,"median")
+        print(f"   {m:>4} min: mean rule peak {k:7.1f}x mark, capital {c:5.1f}x pool, fees {2*FEE*c:5.1%} of pool | median rule {'passes' if md else 'cannot pass at any price'}")
+    print("3. Holding the price at the line for as long as the rule needs (coin peaked at 4x opening, all $5,600 of held fees at stake)")
+    for q in(.4,.25,.1):
+        for s in(0,.01,.02,.03,.05):
+            c,n=hold(q,4,s); print(f"   price at {q:.0%} of mark, {s:.0%} of supply sells into it: capital ${c:>8,.0f}, net cost ${n:>7,.0f}  {'pays' if n<5600 else 'loses'}")
+    print("4. Lowest possible price: every handed-out token sold back ->",f"{(L0/(2*L0))**2:.0%} of the opening price")

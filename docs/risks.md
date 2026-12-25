@@ -8,24 +8,25 @@
 | Team dumps a hidden bag right at launch | All opening SOL is in the pool, so this always loses money | None, unless later buyers push the price up first |
 | Team buys through many wallets in the opening | Wallet cap and linked wallets shown | Careful teams can avoid detection, and the lock only covers wallets we know about |
 | Team declares 0% but holds a hidden bag | The coin page shows 0% declared | Nothing forces a team to declare what it holds |
-| Team props up the price to release fees | Checks use a full-day average | A spike on the fifth check still pays out |
+| Team props up the price to release fees | Only time above the line counts, and a strike means three good days in a row | Works if few holders sell into it. See [Price check](price-check.md) |
+| Team wash-trades to weaken the check | Each fee is judged on its own price | None known |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
 | Buying a dying coin for the payout | Payout weight includes time held | Early buyers of a dead coin may still gain |
 | Fake or AI-written updates | Updates never release money | None that matters |
 | Wash trading to inflate fees | Every trade costs 1.25% | The team can get part of its own fees back |
 
-The first and third gaps are proven in [`proofs/Launchpad/Limits.lean`](../proofs/Launchpad/Limits.lean).
+Two of these gaps, the hidden bag and the propped-up price, are proven in [`proofs/Launchpad/Limits.lean`](../proofs/Launchpad/Limits.lean).
 
 ## Honest teams can lose fees
 
 A real project can fall more than 50% in a market crash and stay there for five days. Pricing in SOL
-and the five-day window help, but some good teams will forfeit fees.
+and the second chances help, but some good teams will forfeit fees.
 
 ## Technical
 
-- **Price feed:** everything depends on an average price that is hard to manipulate. This is the most
-  sensitive part of the program.
+- **Price check:** every payout depends on it, which makes it the most sensitive part of the program. It
+  needs its own pool program or hooks into every trade.
 - **Proofs cover the model, not the code.** A Solana program still needs tests and an outside audit.
 
 ## Legal

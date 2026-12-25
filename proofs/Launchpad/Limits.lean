@@ -23,8 +23,12 @@ theorem no_lock_stops_every_dump (lockedFees : Nat) :
 /-- A drop to exactly half still pays the team. -/
 theorem half_price_still_pays : passes 50 100 := by unfold passes; omega
 
-/-- A brief spike above the cutoff on the fifth check pays the team in full. -/
-theorem late_spike_pays_team :
-    ((Bucket.mk 1000 100 0 0 .pending).run [10, 10, 10, 10, 50]).status = .team := by decide
+/-- Propping the price up for one day after a strike is not enough to be paid. -/
+theorem one_faked_day_is_not_enough :
+    ((Bucket.mk 1000 100 0 0 0 .pending).run [10, 50]).status = .pending := by decide
+
+/-- But propping it up for three whole days still is. -/
+theorem three_faked_days_still_pay :
+    ((Bucket.mk 1000 100 0 0 0 .pending).run [10, 10, 10, 10, 50, 50, 50]).status = .team := by decide
 
 end Launchpad

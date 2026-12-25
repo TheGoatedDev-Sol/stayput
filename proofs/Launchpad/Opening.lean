@@ -36,4 +36,13 @@ theorem paying_team_makes_its_bag_free (sol tokens bag : Nat) (h : bag ≤ token
   rw [Nat.mul_comm tokens]
   exact Nat.mul_le_mul_left _ h
 
+/-- The pool's price can never fall below a quarter of the opening price, even if every token
+handed out is sold back. Price is SOL per token, so after selling `bag` it is the opening price
+times `tokens² / (tokens + bag)²`. -/
+theorem price_floor_is_a_quarter (tokens bag : Nat) (h : bag ≤ tokens) :
+    (tokens + bag) * (tokens + bag) ≤ 4 * (tokens * tokens) := by
+  have h2 : tokens + bag ≤ 2 * tokens := by omega
+  calc (tokens + bag) * (tokens + bag) ≤ (2 * tokens) * (2 * tokens) := Nat.mul_le_mul h2 h2
+    _ = 4 * (tokens * tokens) := by rw [Nat.mul_mul_mul_comm]
+
 end Launchpad

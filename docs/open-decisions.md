@@ -8,9 +8,7 @@ To settle before writing the Solana program.
 | Opening minimum | Set per launch, shown before the opening starts |
 | Wallet cap | 1% of supply, except the team's public wallet |
 | How linked wallets are detected | Shared funding source, shown as a warning and not an automatic ban |
-| Price source for checks | Average from the coin's own pool, resistant to short spikes |
-| Days with no trades | Last traded price carries over |
-| Who runs daily checks | Anyone can trigger them, so payouts don't depend on Stay Put's servers |
+| Pool program | Our own, since the price check needs a hook into every trade |
 | What counts as a check-in | A message signed by the team's public wallet |
 | Program upgrade control | Multisig with a delay, then locked |
 

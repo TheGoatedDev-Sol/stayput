@@ -17,9 +17,10 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
    in the same opening at the same price. They choose the lock length, at least 30 days. After that it
    releases slowly, at most 2% of the bag per good day.
 3. **Fees are held back.** Half of the team's fees are checked after 24 hours, half after 7 days.
-   They are released if the price is still at least 50% of what it was when the fees were earned.
-4. **Five chances.** A failed check rolls over to the next day. Five failures in a row and those fees
-   go to holders.
+   They are paid if the coin spent at least 12 hours of the day at or above half the price at which
+   those fees were earned.
+4. **Second chances.** A failed check rolls over. After a failure it takes three good days in a row to be
+   paid. Five failures and those fees go to holders.
 5. **Silence counts as leaving.** Miss two weekly check-ins in a row and all unpaid fees go to holders.
 
 ## Where the 1.25% trading fee goes
@@ -42,6 +43,7 @@ still profit from dumping, and payouts soften a loss rather than cover it. See [
 | | |
 |---|---|
 | [How it works](docs/how-it-works.md) | The full rules, step by step |
+| [Price check](docs/price-check.md) | How the daily check runs and how it resists manipulation |
 | [Economics](docs/economics.md) | Who earns what, with worked numbers |
 | [Risks](docs/risks.md) | Known attacks and gaps |
 | [Backtest](docs/backtest.md) | The rules replayed on 127 real coins |

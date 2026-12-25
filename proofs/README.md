@@ -14,8 +14,12 @@ lake build
 | The daily half alone is at least a 0.30% creator fee | `Fees.lean` | `daily_half_beats_30bps` |
 | The vault always balances, and money can't get stuck | `Vault.lean` | `vault_solvent`, `always_settles` |
 | A crash that lasts through the checks pays holders | `Vault.lean` | `lasting_crash_pays_holders` |
-| A coin that recovers in time pays the team | `Vault.lean` | `recovery_pays_team` |
-| The daily half settles by day 5 and the held half by day 11 | `Vault.lean` | `daily_half_settles_by_day_5`, `held_half_settles_by_day_11` |
+| A healthy coin pays the team at its first check; after strikes, three good days in a row do | `Vault.lean` | `healthy_coin_pays_first_check`, `three_good_days_pay_team` |
+| The daily half settles by day 13 and the held half by day 19 | `Vault.lean` | `daily_half_settles_by_day_13`, `held_half_settles_by_day_19` |
+| Faking less than half a day can't pass a crashed coin, at any price | `PriceCheck.lean` | `short_spike_cannot_pass` |
+| Pushing a healthy coin down for half a day or less can't fail it | `PriceCheck.lean` | `short_dip_cannot_fail` |
+| Wash trades can't release fees earned before a crash | `PriceCheck.lean` | `wash_cannot_release_old_fees` |
+| The price can't fall below 25% of the opening price | `Opening.lean` | `price_floor_is_a_quarter` |
 | Payouts can't exceed the pot; rounding dust is at most 1 lamport per holder | `ProRata.lean` | `never_overpays`, `dust_at_most_one_each` |
 | Splitting a bag across wallets never pays more | `ProRata.lean` | `splitting_wallets_never_helps` |
 | The one-price opening can't oversell; a failed opening refunds in full | `ProRata.lean` | `sale_never_oversells`, `failed_sale_refunds_in_full` |
@@ -29,7 +33,9 @@ lake build
 `Limits.lean` proves some of the gaps on purpose:
 
 - A big enough hidden bag can still make a dump profitable (`no_lock_stops_every_dump`).
-- A price spike on the fifth check pays the team in full (`late_spike_pays_team`).
+- Holding the price up for three whole days still pays the team (`three_faked_days_still_pay`).
+
+`PriceCheck.lean` also proves the earlier rule was broken (`average_mark_is_broken`).
 
 Also outside the proofs: whether the price feed is honest, whether wallets are linked, whether
 anyone uses the launchpad, and whether a future Solana program matches this model.

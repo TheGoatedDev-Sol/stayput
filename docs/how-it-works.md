@@ -37,7 +37,8 @@ Dumping its whole bag right at launch returns about $14,300, a loss of about $5,
 | Lock length | Any number of days | 30 days |
 | Release period after the lock | Any number of good days | 50 good days (at most 2% of the bag a day)† |
 
-- A good day is one where the coin passes the price check. A bad day pauses the release.
+- A good day is one where the coin spends at least 12 hours at or above half its highest daily price of the
+  last 30 days†. A bad day pauses the release.
 - Terms can't be shortened once the opening starts.
 - The team never loses the tokens it paid for. Only fees can be forfeited.
 
@@ -57,15 +58,16 @@ Each day's team fees form two equal buckets:
 | Daily half | 24 hours later |
 | Held half | 7 days later |
 
-Both remember a **mark**: the volume-weighted average price, in SOL, on the day the fees were earned.
+Every fee remembers the price it was earned at, called its **mark**. A day is good if the coin spent at
+least 12 hours of it at or above half the mark.
 
-At each check, the past day's average price is compared with the mark:
+- **Good day, no strikes:** the fees are paid to the team.
+- **Bad day:** one strike, and they are checked again the next day.
+- **Good day after a strike:** they are paid once there are three good days in a row.
+- **Five strikes:** the fees are paid to holders.
 
-- **At least 50% of the mark:** the bucket is paid to the team.
-- **Below 50%:** one strike, and it is checked again the next day.
-- **Five strikes:** the bucket is paid to holders.
-
-Once a bucket is paid, the result is final. The held half always settles by day 11.
+Once paid, the result is final. The daily half always settles by day 13 and the held half by day 19.
+[Price check](price-check.md) covers how this runs on-chain and how it resists manipulation.
 
 **Why not compare with the day before?** After a 90% dump, one slightly green day would release
 everything. In the backtest that rule paid teams 76% of the locked fees on coins that had crashed.
