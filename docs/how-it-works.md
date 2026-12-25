@@ -9,6 +9,8 @@ that SOL.
 
 - For 48 hours, anyone can buy in, and everyone gets the same price, including the team.
 - There is no limit on how many people can join or how much SOL comes in overall.
+- The coin and its pool are created together once the window closes. Trading opens 10 minutes later, so buyers can
+  have their coins before anyone can trade in the pool.
 - The coin always launches when the window closes. Less SOL just means a lower starting market cap.
 - Half the supply is split between buyers: `your SOL / total SOL × tokens in the opening`, rounded down.
   The other half goes into the trading pool.

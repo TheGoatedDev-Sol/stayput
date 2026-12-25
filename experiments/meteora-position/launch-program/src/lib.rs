@@ -16,6 +16,7 @@ mod wsol { super::declare_id!("So11111111111111111111111111111111111111112"); }
 
 const SUPPLY: u64 = 1_000_000_000_000_000; // 1 billion coins, 6 decimals
 const HALF: u64 = SUPPLY / 2;
+const TRADING_DELAY: u64 = 600; // seconds after launch, so everyone can have their coins first
 const START_CAP: u64 = 2_000_000_000; // 2 SOL
 const RENT_DEPOSIT: u64 = 100_000_000; // paid by whoever launches, unused part returned
 const MIN_SQRT_PRICE: u128 = 4_295_048_016;
@@ -34,8 +35,8 @@ const NOT_LAUNCHED: u32 = 8;
 type Res<T> = Result<T, ProgramError>;
 fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(ProgramError::Custom(code)) } }
 
-/// Layout: launched 0, team 1..33, id 33..41, end 41..49, delay 49..57, total 57..65, team SOL 65..73.
-const LAUNCH_SIZE: usize = 73;
+/// Layout: launched 0, team 1..33, id 33..41, end 41..49, total 49..57, team SOL 57..65.
+const LAUNCH_SIZE: usize = 65;
 /// Layout: SOL 0..8, handed out 8.
 const RECEIPT_SIZE: usize = 9;
 
@@ -96,8 +97,7 @@ fn open(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     create(team.key, &[], l, &[b"launch", team.key.as_ref(), n, &[bump]], LAUNCH_SIZE, *id, a)?;
     l.try_borrow_mut_data()?[1..33].copy_from_slice(team.key.as_ref());
     set(l, 33, arg64(d, 0)?)?;
-    set(l, 41, Clock::get()?.unix_timestamp as u64 + arg64(d, 8)?)?;
-    set(l, 49, arg64(d, 16)?)
+    set(l, 41, Clock::get()?.unix_timestamp as u64 + arg64(d, 8)?)
 }
 
 /// Accounts: buyer, launch, vault, receipt, system. The same limits as `proofs/Launchpad/Window.lean`.
@@ -114,14 +114,14 @@ fn buy(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     }
     let sol = arg64(d, 0)?;
     let add = |x: u64| x.checked_add(sol).ok_or(ProgramError::ArithmeticOverflow);
-    let (total, mine) = (add(get(l, 57)?)?, add(get(receipt, 0)?)?);
+    let (total, mine) = (add(get(l, 49)?)?, add(get(receipt, 0)?)?);
     if l.try_borrow_data()?[1..33] == buyer.key.to_bytes() {
         need(5 * mine as u128 <= 2 * total as u128, OVER_TEAM_CAP)?;
-        set(l, 65, mine)?;
+        set(l, 57, mine)?;
     } else {
         need(mine <= START_CAP || 25 * mine as u128 <= total as u128, OVER_WALLET_CAP)?;
     }
-    set(l, 57, total)?;
+    set(l, 49, total)?;
     set(receipt, 0, mine)?;
     pay(buyer.key, vault.key, sol, a, &[])
 }
@@ -142,7 +142,7 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     let vs: &[&[u8]] = &[b"vault", l.key.as_ref(), &vbump];
     let ms: &[&[u8]] = &[b"mint", l.key.as_ref(), &mbump];
     let ns: &[&[u8]] = &[b"nft", l.key.as_ref(), &nbump];
-    let total = get(l, 57)?;
+    let total = get(l, 49)?;
     let (price, liquidity) = (arg(d, 0, 16)?, arg(d, 16, 16)?);
 
     // The coin: fixed supply, nobody can mint more, nobody can freeze it.
@@ -168,8 +168,8 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     data.extend(liquidity);
     data.extend(price);
     data.extend([1u8, 1]); // times in seconds, fees in SOL only
-    let delay = get(l, 49)?;
-    if delay == 0 { data.push(0) } else { data.push(1); data.extend((now + delay).to_le_bytes()) }
+    data.push(1);
+    data.extend((now + TRADING_DELAY).to_le_bytes());
     call(damm::ID, vec![r(&vk), ws(&nk), w(nft_account.key), ws(&vk), r(authority.key), w(pool.key), w(position.key), r(&mk), r(&wsol::ID),
         w(vault_a.key), w(vault_b.key), w(coins.key), w(sol.key), r(&token::ID), r(&token::ID), r(&token22::ID), r(&system::ID), r(events.key), r(&damm::ID)],
         data, a, &[vs, ns])?;
@@ -199,7 +199,7 @@ fn hand_out(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     need(*to_owner.key == owner && *to.key == ata_of(&owner, mint.key) && *coins.key == ata_of(&vk, mint.key), WRONG_ACCOUNT)?;
     receipt.try_borrow_mut_data()?[8] = 1;
     create_ata(caller.key, to.key, &owner, mint.key, a)?;
-    let amount = (HALF as u128 * get(receipt, 0)? as u128 / get(l, 57)? as u128) as u64;
+    let amount = (HALF as u128 * get(receipt, 0)? as u128 / get(l, 49)? as u128) as u64;
     call(token::ID, vec![w(coins.key), w(to.key), rs(&vk)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, &[&[b"vault", l.key.as_ref(), &[vb]]])
 }
 

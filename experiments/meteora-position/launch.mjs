@@ -5,7 +5,7 @@ import BN from "bn.js";
 import * as sdk from "@meteora-ag/cp-amm-sdk";
 import { DAMM, SOL, TOKEN, WSOL, addr, amm, check, connection, env, finish, fund, metas, now, payer, rejected, send, setTime, start, thief, why } from "./engine.mjs";
 
-const ours = Keypair.generate().publicKey, HOURS_48 = 48 * 3600, HALF = 500_000_000_000_000n;
+const ours = Keypair.generate().publicKey, HOURS_48 = 48 * 3600, DELAY = 600, HALF = 500_000_000_000_000n;
 const CODE = { closed: /0x1$/, open: /0x2$/, cap: /0x3$/, team: /0x4$/, account: /0x5$/, done: /0x6$/, price: /0x7$/, early: /0x8$/ };
 start(ours, "local/launch_test.so");
 
@@ -28,7 +28,7 @@ class Launch {
     this.nftAccount = sdk.derivePositionNftAccount(this.nft); this.a = sdk.deriveTokenVaultAddress(this.mint, this.pool); this.b = sdk.deriveTokenVaultAddress(WSOL, this.pool);
     this.buyers = new Map(); this.total = 0n;
   }
-  open(length = HOURS_48, delay = 0) { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [SYS]], this.id, u64(length), u64(delay))], [this.team]); }
+  open(length = HOURS_48) { return send([ix(0, [[this.team.publicKey, "sw"], [this.key, "w"], [SYS]], this.id, u64(length))], [this.team]); }
   buyIx(who, sol) { return ix(1, [[who.publicKey, "sw"], [this.key, "w"], [this.vault, "w"], [pda("buy", this.key, who.publicKey), "w"], [SYS]], u64(sol)); }
   async buy(who, sol) { await send([this.buyIx(who, sol)], [who]); const k = who.publicKey.toBase58(); this.buyers.set(k, (this.buyers.get(k) ?? 0n) + BigInt(sol)); this.total += BigInt(sol); }
   /** The caller's price and liquidity. `skew` multiplies the price, to act as a dishonest caller. */
@@ -112,21 +112,19 @@ async function main() {
   check("every buyer got exactly their share, at the same price", wrong === 0 && sum <= HALF && HALF - sum < BigInt(l.buyers.size), `${l.buyers.size} buyers, ${HALF - sum} of 500,000,000,000,000 units left from rounding`);
   await rejected("nobody can collect their coins twice", [l.handOutIx(payer, first.publicKey)], [payer], CODE.done);
   check("the team's coins went to a locked address, not its wallet", !env.svm.getAccount(addr(ata(l.mint, team.publicKey))).exists && await balance(ata(l.mint, l.lock)) > 0n);
-  const had = await balance(l.sol); await l.trade(person(20), 10 * SOL);
+  const trader = person(20), launched = now(), had = await balance(l.sol); setTime(launched + DELAY - 1);
+  let e = ""; try { await l.trade(trader, 10 * SOL); } catch (x) { e = why(x); }
+  check("nobody can trade one second before the 10 minutes are up, but coins can already be handed out", /PoolDisabled/.test(e), e || "it went through");
+  setTime(launched + DELAY); await l.trade(trader, 10 * SOL);
   await rejected("a stranger can't redirect the fees", [l.collectIx(ata(l.mint, thief.publicKey), ata(WSOL, thief.publicKey))], [thief], CODE.account);
   await send([l.collectIx()], [thief]); const fees = await balance(l.sol) - had;
-  check("trading works and our program collects its 1.20%", fees <= 120_000_000n && fees >= 119_999_998n, `${Number(fees) / SOL} SOL from a 10 SOL buy`);
+  check("trading opens at exactly 10 minutes, and our program collects its 1.20%", fees <= 120_000_000n && fees >= 119_999_998n, `${Number(fees) / SOL} SOL from a 10 SOL buy`);
 
   console.log("-- Very small and very large launches");
-  for (const [sol, delay] of [[.01, 0], [1, 600], [20000, 0]]) {
-    const s = new Launch(person(1)); await s.open(HOURS_48, delay); await fill(s, BigInt(Math.round(sol * SOL))); setTime(now() + HOURS_48);
+  for (const sol of [.01, 1, 20000]) {
+    const s = new Launch(person(1)); await s.open(); await fill(s, BigInt(Math.round(sol * SOL))); setTime(now() + HOURS_48);
     let e = "", cost = 0; const c0 = env.svm.getBalance(addr(payer.publicKey)); try { await s.launch(payer); cost = Number(c0 - env.svm.getBalance(addr(payer.publicKey))) / SOL; bad = await inspect(s); } catch (x) { bad = [why(x)]; }
     check(`${sol.toLocaleString("en-US")} SOL from ${s.buyers.size} wallets launches correctly`, !bad.length, bad.join("; ") || `costs the caller ${cost.toFixed(4)} SOL`);
-    if (delay && !bad.length) {
-      const early = person(5); try { await s.trade(early, SOL / 10); } catch (x) { e = why(x); }
-      const h = await handOutAll(s); setTime(now() + delay + 1); const got = await s.trade(early, SOL / 10);
-      check("trading can be held back until coins are handed out", !!e && h.wrong === 0 && got > 0n, e);
-    }
   }
   console.log("-- Creating the pool first");
   // One-sided at the top price: needs SOL only, none of the coin.
@@ -142,7 +140,7 @@ async function main() {
   const m = Keypair.generate(); await send([SystemProgram.createAccount({ fromPubkey: payer.publicKey, newAccountPubkey: m.publicKey, space: spl.MINT_SIZE, programId: TOKEN, lamports: Number(env.svm.minimumBalanceForRentExemption(BigInt(spl.MINT_SIZE))) }),
     spl.createInitializeMint2Instruction(m.publicKey, 6, payer.publicKey, null)], [payer, m]);
   // Meteora needs at least one unit of each coin, so what matters is whether a stranger can hold any.
-  let e = ""; try { await squat(m.publicKey, true); } catch (x) { e = why(x); } check("a stranger holding none of a coin can't create its pool", !!e, e);
+  e = ""; try { await squat(m.publicKey, true); } catch (x) { e = why(x); } check("a stranger holding none of a coin can't create its pool", !!e, e);
   await send([spl.createMintToInstruction(m.publicKey, ata(m.publicKey, thief.publicKey), payer.publicKey, 1n)].flatMap(x => [spl.createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, ata(m.publicKey, thief.publicKey), thief.publicKey, m.publicKey), x]));
   e = ""; try { await squat(m.publicKey, true); } catch (x) { e = why(x); } check("control: holding a single unit is enough to create it", !e, e);
   e = ""; try { await squat(m.publicKey, true); } catch (x) { e = why(x); } check("control: after that, nobody else can create that pool", !!e, e);

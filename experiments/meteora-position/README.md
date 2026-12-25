@@ -31,7 +31,7 @@ coin, creates the pool, puts all the SOL in it and locks it. Anyone can send tha
 | The team's coins go to a locked address | Yes |
 | Trading works and our program collects its 1.20% | Yes |
 | Launches of 0.01 SOL, 1 SOL and 20,000 SOL | Work |
-| Trading can be held back until coins are handed out | Yes |
+| Trading opens exactly 10 minutes after launch, and coins can be handed out before that | Yes |
 
 Attempts to block or cheat a launch:
 
