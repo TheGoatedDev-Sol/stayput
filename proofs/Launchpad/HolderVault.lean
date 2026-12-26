@@ -4,7 +4,7 @@ holder's share is coins × seconds in the vault.
 
 Coins bought in the opening window count from the start. Coins put in later are held separately, one seat per deposit, and
 start counting after a waiting time. Then their full time counts. The wait is longer than it takes to decide a fee, so
-nobody can join after seeing a crash.
+as long as fees are collected, decided and shared each day, nobody can join after a crash to get that day's fees.
 
 Paying every holder one by one would be impossible on-chain, so the vault keeps two running totals and works out a
 holder's share when they next do something. These proofs cover any number of holders and any order of moves, honest or
@@ -466,6 +466,10 @@ theorem reachable_sound {r : Rules} {v : Vault} (h : Reachable r v) : Sound v :=
 theorem coins_all_there {r : Rules} {v : Vault} (h : Reachable r v) :
     (v.coins : Int) = sumOf (fun s => s.coins) v.seats := (reachable_sound h).coins
 
+/-- Every opening buyer has a seat with their coins, counting from the start. -/
+theorem opening_credits (bs : List (Nat × Nat)) (i : Nat) :
+    (opening bs).seats[i]? = bs[i]?.map fun b => ⟨b.1, b.2, 0, true, 0, 0, 0⟩ := by simp [opening]
+
 /-- Putting coins in gives the owner a seat with exactly those coins, dated now. -/
 theorem put_in_is_credited (r : Rules) (v : Vault) (who x : Nat) :
     (step r v (.putIn who x)).coins = v.coins + x ∧
@@ -555,15 +559,86 @@ theorem only_the_owner (r : Rules) (v : Vault) (h : Sound v) (m : Move) (i : Nat
     · refine ⟨s, ?_, kept_same _ _ _ (Int.le_of_eq (same _ rfl rfl).symm)⟩
       dsimp only; rw [put_other _ _ _ _ e]; exact hs
 
+/-- No move, by anyone, ever gives a seat to someone else. -/
+theorem owner_never_changes (r : Rules) (v : Vault) (m : Move) (i : Nat) (s : Seat) (hs : v.seats[i]? = some s) :
+    ∃ s', (step r v m).seats[i]? = some s' ∧ s'.owner = s.owner := by
+  have key : ∀ (j : Nat) (t t' : Seat), v.seats[j]? = some t → t'.owner = t.owner →
+      ∃ s', (put t' v.seats j)[i]? = some s' ∧ s'.owner = s.owner := by
+    intro j t t' ht e
+    by_cases h : i = j
+    · subst h; rw [hs] at ht; cases ht; exact ⟨_, put_same _ _ _ _ hs, e⟩
+    · exact ⟨s, by rw [put_other _ _ _ _ h]; exact hs, rfl⟩
+  cases m with
+  | wait | feesArrive => exact ⟨s, hs, rfl⟩
+  | putIn who x =>
+    have := (List.getElem?_eq_some_iff.mp hs).1
+    exact ⟨s, by simp only [step]; rw [List.getElem?_append_left this]; exact hs, rfl⟩
+  | shareOut => simp only [step]; split <;> exact ⟨s, hs, rfl⟩
+  | activate j | takeOut _ j _ =>
+    simp only [step]; split
+    · exact ⟨s, hs, rfl⟩
+    · rename_i t ht; split
+      · exact key j t _ ht rfl
+      · exact ⟨s, hs, rfl⟩
+  | claim j =>
+    simp only [step]; split
+    · exact ⟨s, hs, rfl⟩
+    · rename_i t ht; exact key j t _ ht rfl
+
+/-- Asking for someone else's coins, or for more than the seat has, changes nothing at all. -/
+theorem refused_changes_nothing (r : Rules) (v : Vault) (who i x : Nat) (s : Seat) (hs : v.seats[i]? = some s)
+    (h : who ≠ s.owner ∨ s.coins < x) : step r v (.takeOut who i x) = v := by
+  have : ¬ (who = s.owner ∧ x ≤ s.coins) := by rintro ⟨a, b⟩; rcases h with h | h; exact h a; omega
+  simp only [step, hs, this, ite_false]
+
 /-! ## Money -/
 
 /-- All that holders are owed, added up, is never more than the SOL in the vault. -/
 theorem never_owes_more_than_it_has {r : Rules} {v : Vault} (h : Reachable r v) :
     sumOf (due v) v.seats ≤ scale * v.sol := (reachable_sound h).sol
 
-/-- Every lamport that ever arrived is waiting to be shared, in the vault, or paid to a holder. -/
+/-- Every lamport that ever arrived is waiting to be shared, in the vault, or was paid by a claim. -/
 theorem every_lamport_accounted_for {r : Rules} {v : Vault} (h : Reachable r v) :
     v.arrived = v.waiting + v.sol + v.paid := (reachable_sound h).money
+
+/-- SOL only leaves through a claim, and SOL that waits only moves when it is shared. -/
+theorem money_only_moves_by (r : Rules) (v : Vault) (m : Move) :
+    ((∀ i, m ≠ .claim i) → (step r v m).paid = v.paid) ∧
+    ((∀ p, m ≠ .feesArrive p) → m ≠ .shareOut → (step r v m).waiting = v.waiting) := by
+  constructor
+  · intro h; cases m with
+    | claim i => exact absurd rfl (h i)
+    | wait | putIn | feesArrive => rfl
+    | shareOut => simp only [step]; split <;> rfl
+    | activate | takeOut => simp only [step]; split <;> (try split) <;> rfl
+  · intro h1 h2; cases m with
+    | feesArrive p => exact absurd rfl (h1 p)
+    | shareOut => exact absurd rfl h2
+    | wait | putIn => rfl
+    | claim => simp only [step]; split <;> rfl
+    | activate | takeOut => simp only [step]; split <;> (try split) <;> rfl
+
+/-- What the fees in a list of moves add up to. -/
+def fees : List Move → Nat
+  | [] => 0
+  | .feesArrive p :: ms => p + fees ms
+  | _ :: ms => fees ms
+
+/-- The vault records every lamport of fees it was given. -/
+theorem every_fee_recorded (r : Rules) (buyers : List (Nat × Nat)) (ms : List Move) :
+    (run r (opening buyers) ms).arrived = fees ms := by
+  have : ∀ (ms : List Move) (v : Vault), (run r v ms).arrived = v.arrived + fees ms := by
+    intro ms; induction ms with
+    | nil => intro v; rfl
+    | cons m ms ih =>
+      intro v; show (run r (step r v m) ms).arrived = _; rw [ih]
+      cases m with
+      | feesArrive p => simp only [step, fees]; omega
+      | wait | putIn => rfl
+      | shareOut => simp only [step, fees]; split <;> rfl
+      | claim => simp only [step, fees]; split <;> rfl
+      | activate | takeOut => simp only [step, fees]; split <;> (try split) <;> rfl
+  rw [this]; simp [opening]
 
 /-- A claim is always covered, whoever claimed before. -/
 theorem claims_are_always_covered {r : Rules} {v : Vault} (h : Reachable r v) (i : Nat) (s : Seat)
@@ -759,6 +834,9 @@ theorem run_fits (r : Rules) (ms : List Move) : ∀ v, Fits r v → Fits r (run 
 
 /-- The rules for every coin: three weeks' wait, at least 1% of the supply counting, worth at least a day of it. -/
 def launchRules : Rules := ⟨21 * 86_400, 10_000_000_000_000, 10_000_000_000_000 * 86_400⟩
+
+/-- `docs/price-check.md`: a fee is decided by the end of day 19 after it was collected. The wait is longer. -/
+theorem wait_outlasts_the_price_check : 20 * 86_400 < launchRules.wait := by decide
 
 /-- **No number the program works with can overflow, so arithmetic can't lock anyone's coins in.** Stored numbers fit in
 64 or 128 bits and in-between results in 256. This holds for 136 years after trading opens, for as much SOL as a token

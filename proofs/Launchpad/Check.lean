@@ -86,3 +86,9 @@ open Launchpad
 #print axioms Launchpad.HolderVault.full_time_counts
 #print axioms Launchpad.HolderVault.splitting_changes_nothing
 #print axioms Launchpad.HolderVault.numbers_fit
+#print axioms Launchpad.HolderVault.opening_credits
+#print axioms Launchpad.HolderVault.owner_never_changes
+#print axioms Launchpad.HolderVault.refused_changes_nothing
+#print axioms Launchpad.HolderVault.money_only_moves_by
+#print axioms Launchpad.HolderVault.every_fee_recorded
+#print axioms Launchpad.HolderVault.wait_outlasts_the_price_check

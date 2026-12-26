@@ -35,10 +35,11 @@ lake build
 | Every fee is decided within 13 checks, and later days never change the decision (for the 1,024 days the program remembers) | `Recorder.lean` | `thirteen_days_always_decide`, `decision_is_final` |
 | Every lamport collected is pending, or owed to the team, holders or platform | `Recorder.lean` | `no_lamport_lost_or_created` |
 | The holder vault always has every coin that was put in, and its owner can take out any amount at any time | `HolderVault.lean` | `coins_all_there`, `put_in_is_credited`, `can_always_take_out` |
-| Only the owner can take coins out of a seat, and nobody can change its time or lose its earnings | `HolderVault.lean` | `only_the_owner` |
-| The holder vault never owes more SOL than it has, every lamport is accounted for, and claiming twice pays once | `HolderVault.lean` | `never_owes_more_than_it_has`, `every_lamport_accounted_for`, `claim_pays_exactly` |
+| Only the owner can take coins out of a seat, nobody can change its time or lose its earnings, and it never changes owner | `HolderVault.lean` | `only_the_owner`, `owner_never_changes`, `refused_changes_nothing` |
+| The holder vault never owes more SOL than it has, every fee is recorded, SOL only leaves through a claim, and claiming twice pays once | `HolderVault.lean` | `never_owes_more_than_it_has`, `every_lamport_accounted_for`, `every_fee_recorded`, `money_only_moves_by`, `claim_pays_exactly` |
 | Each sharing gives a seat its coins × seconds out of everyone's, to within 4 lamports | `HolderVault.lean` | `sharing_adds`, `weight_is_everyones`, `share_is_exact` |
-| Coins put in after trading opens earn nothing until they have waited, then their full time counts | `HolderVault.lean` | `no_shortcut`, `newcomers_earn_nothing`, `full_time_counts` |
+| Every opening buyer is in the vault from the start | `HolderVault.lean` | `opening_credits` |
+| Coins put in later earn nothing until they have waited and been started, then their full time counts | `HolderVault.lean` | `no_shortcut`, `newcomers_earn_nothing`, `full_time_counts` |
 | No number in the vault can overflow for 136 years | `HolderVault.lean` | `numbers_fit` |
 | Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |

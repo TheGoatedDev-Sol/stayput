@@ -9,7 +9,8 @@ vault.
 ## How it works
 
 - **Opening buyers start in the vault.** All their coins count from when trading opens, however late they are handed out.
-- **Anyone else can put coins in at any time.** They start earning after **21 days**†, and then their full time counts.
+- **Anyone else can put coins in at any time.** They can start earning after **21 days**†, and then their full
+  time counts. Someone has to start each deposit once its wait is over. Anyone can, and the site should do it for everyone.
 - **Take out any amount at any time,** even during the 21 days. There is no lock, no fee and no waiting. To sell on another
   site, take coins out first.
 - **What you've earned stays yours** after you take coins out. You can claim it later.
@@ -24,7 +25,8 @@ gets 3. Someone who put in 1,000 coins last week gets nothing.
 ## Why 21 days
 
 A fee is decided at the latest by the end of day 19 after it was collected. Someone who sees a crash and buys cheap coins to
-collect that day's fees will still be waiting when they're shared. Without the wait, someone could buy 10% of the supply
+collect that day's fees will still be waiting when they're shared, as long as fees are collected, decided and shared every
+day. Anyone can do all three. Without the wait, someone could buy 10% of the supply
 after a crash and take nearly half the payout within days. The team could do the same with other wallets and win its own
 fees back.
 
@@ -52,10 +54,12 @@ removed, which has to happen before real launches and can be checked on Solana.
 - **Hidden team wallets that were there all along.** They earn like any other holder, so a team with a big hidden bag gets
   part of its lost fees back.
 - **Buying in and waiting.** After 21 days a newcomer shares in later fees. Longer-standing coins still earn more each.
-- **Slow sharing.** Fees are shared when someone triggers it, which anyone can do. If nobody does for days, the 21 days
-  protect less, and people who leave in the meantime miss out. The site should trigger it every day.
-- **An empty vault.** If less than 1% of the supply is earning, the SOL waits until enough coins are. If that never happens,
-  it stays there.
+- **A crash in the first three weeks.** Only opening buyers can be earning by then, so they share those fees between them.
+  That includes any hidden team wallets that bought in the opening window.
+- **Slow sharing.** If nobody collects, decides or shares fees for days, the 21 days protect less, and people who leave in
+  the meantime miss out.
+- **An empty vault.** If less than 1% of the supply is earning, the SOL waits until enough coins are. Someone who joins later
+  can then get part or all of it. If nobody does, it stays there.
 - **Coins outside the vault earn nothing,** even if their owner held from the start.
 
 ## What is proven
@@ -64,10 +68,11 @@ removed, which has to happen before real launches and can be checked on Solana.
 moves:
 
 - Every coin is always there, and its owner can always take it out.
-- Nobody else can move a holder's coins, change their time or take what they earned.
-- Every lamport is waiting, in the vault or paid out, and the vault never owes more than it has.
+- Nobody else can move a holder's coins, change their time or take what they earned, and no seat ever changes owner.
+- Every lamport is waiting, in the vault or paid out by a claim, and the vault never owes more than it has.
+- Every opening buyer has their coins in the vault from the start.
 - Coins put in later earn nothing during their wait.
-- No number can get too big for the program to handle.
+- No number can get too big for the program to handle for 136 years.
 
 The proofs are about the rules. They assume the program checks signatures and pays the right wallet. The program still has to
 be written, checked against these rules and audited by someone outside the project.
