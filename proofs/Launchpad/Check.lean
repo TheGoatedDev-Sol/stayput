@@ -2,6 +2,7 @@ import Launchpad.Fees
 import Launchpad.Vault
 import Launchpad.ProRata
 import Launchpad.TeamLock
+import Launchpad.CheckIn
 import Launchpad.Opening
 import Launchpad.Window
 import Launchpad.Refund
@@ -39,6 +40,22 @@ open Launchpad
 #print axioms nothing_unlocks_while_paused
 #print axioms good_day_counts
 #print axioms not_fully_unlocked_before_day_170
+#print axioms CheckIn.silence_leaves_nothing_undecided
+#print axioms CheckIn.silence_pays_holders
+#print axioms CheckIn.decided_is_final
+#print axioms CheckIn.decided_is_final_forever
+#print axioms CheckIn.late_post_saves_nothing
+#print axioms CheckIn.passed_in_time_stays_the_teams
+#print axioms CheckIn.post_in_time_changes_no_fee
+#print axioms CheckIn.coming_back_works
+#print axioms CheckIn.strangers_cannot_post
+#print axioms CheckIn.posts_cannot_be_saved_up
+#print axioms CheckIn.late_day_unlocks_nothing
+#print axioms CheckIn.posting_every_4_days_is_enough
+#print axioms CheckIn.later_posts_repair_nothing
+#print axioms CheckIn.warning_comes_first
+#print axioms CheckIn.run_sound
+#print axioms CheckIn.opening_sound
 #print axioms dump_at_launch_loses
 #print axioms one_honest_reading_is_enough
 #print axioms spikes_count_nothing

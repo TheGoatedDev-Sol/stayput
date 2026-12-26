@@ -135,7 +135,8 @@ every holder can sell at it.
 ## Team bag releases
 
 The bag uses the same 12-hour test with a different line: half the highest daily price of the last 30 days†.
-A crash pauses releases for up to 30 days, or until the price recovers. A missed check-in pauses them too.
+A crash pauses releases for up to 30 days, or until the price recovers. Going more than 4 days without a
+[check-in](how-it-works.md#5-check-ins) pauses them too.
 
 † Starting point, not tested.
 

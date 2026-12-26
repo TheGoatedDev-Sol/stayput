@@ -2,6 +2,7 @@ import Launchpad.Fees
 import Launchpad.Vault
 import Launchpad.ProRata
 import Launchpad.TeamLock
+import Launchpad.CheckIn
 import Launchpad.Opening
 import Launchpad.Window
 import Launchpad.Refund

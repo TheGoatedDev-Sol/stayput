@@ -45,8 +45,12 @@ lake build
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
 | Any seven days unlock at most 5% of the bag, which is at most 1% of supply | `TeamLock.lean` | `at_most_5_percent_a_week`, `at_most_1_percent_of_supply_a_week` |
-| Bad days and missed check-ins unlock nothing, however long they last | `TeamLock.lean` | `bad_day_pauses`, `missed_check_in_pauses`, `nothing_unlocks_while_paused` |
+| Bad days and late check-ins unlock nothing, however long they last | `TeamLock.lean` | `bad_day_pauses`, `missed_check_in_pauses`, `nothing_unlocks_while_paused` |
 | The whole bag does unlock in the end, but never before day 170 | `TeamLock.lean` | `fully_unlocks`, `not_fully_unlocked_before_day_170` |
+| After 7 days without a post, every undecided fee is the holders', and a late post can't save it | `CheckIn.lean` | `silence_leaves_nothing_undecided`, `silence_pays_holders`, `late_post_saves_nothing` |
+| A fee that passed in time stays the team's, whoever asks for it and whenever | `CheckIn.lean` | `passed_in_time_stays_the_teams`, `decided_is_final_forever` |
+| Posting in time never pays anyone, strangers can't post, and posts can't be saved up | `CheckIn.lean` | `post_in_time_changes_no_fee`, `strangers_cannot_post`, `posts_cannot_be_saved_up` |
+| A day with no post in the 4 days before any second of it unlocks nothing, and later posts can't repair it | `CheckIn.lean` | `late_day_unlocks_nothing`, `later_posts_repair_nothing` |
 
 `bash second-check.sh` has two other programs check the same theorems. One of them, nanoda, was written separately from
 Lean.

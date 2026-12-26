@@ -126,7 +126,7 @@ substitute for an outside audit.
 
 ## What these don't show
 
-- **Not covered:** refunds when a team's minimum isn't met, releasing team coins, and weekly check-ins.
+- **Not covered:** refunds when a team's minimum isn't met, releasing team coins, and check-ins.
 - A launch with no buyers can't create a pool.
 - Meteora can upgrade its program, so these have to be rerun against the live version.
 - LiteSVM is not mainnet, and its settings can differ slightly.

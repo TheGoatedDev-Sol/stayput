@@ -107,7 +107,7 @@ Dumping its whole bag right at launch returns about $14,300, a loss of about $5,
 
 - A good day is one where the coin spends at least 12 hours at or above half its highest daily price of the
   last 30 days†. The bag unlocks in equal parts, one for each good day. A bad day unlocks nothing.
-- If the team misses a weekly [check-in](#5-check-ins), nothing unlocks until it posts again.
+- If the team hasn't posted a [check-in](#5-check-ins) for more than 4 days, nothing unlocks until it does.
 - Days that unlock nothing aren't lost. They push the end of the release back.
 - Terms can't be shortened once the opening starts.
 - The team never loses the tokens it paid for. Only fees can be forfeited.
@@ -142,6 +142,7 @@ least 12 hours of it at or above half the mark.
 - **Bad day:** one strike, and they are checked again the next day.
 - **Good day after a strike:** they are paid once there are three good days in a row.
 - **Five strikes:** the fees are paid to holders.
+- **Team silent for 7 days:** fees still being checked go to holders. See [Check-ins](#5-check-ins).
 
 Once paid, the result is final. The daily half always settles by day 13 and the held half by day 19.
 [Price check](price-check.md) covers how this runs on-chain and how it resists manipulation.
@@ -151,12 +152,42 @@ everything. In the backtest that rule paid teams 76% of the locked fees on coins
 
 ## 5. Check-ins
 
-The team's public wallet signs a short update every week, shown on the coin page.
+The team posts short updates to show it is still there. A timer starts when trading opens, and every post resets it.
 
-- **One missed:** the team's bag stops unlocking until it posts again.
-- **Two missed in a row:** all unpaid fees go to holders.
+| Time since the last post | What happens |
+|---|---|
+| Up to 4 days† | Everything is normal |
+| Over 4 days† | The team's bag stops unlocking until it posts |
+| 7 days† | All undecided fees go to holders, and so do new fees until the team posts again |
 
-Posting never releases money or coins by itself. The price still has to hold up, so junk updates gain nothing.
+**What counts as a post**
+
+- A written update of up to 500 characters, signed by the team's public wallet and saved on Solana. Emoji and
+  non-Latin letters can use up more than one.
+- Only the latest post matters. Posting five times today is worth the same as posting once.
+- The program doesn't judge the text. Posting never releases money or coins by itself, because the price still has to
+  hold up.
+
+**After 4 days**
+
+- If the team is late at any point in a day, that whole day unlocks nothing. Posting later doesn't bring the day back.
+- Fees aren't affected yet.
+
+**After 7 days**
+
+- Fees that had already passed the price check stay the team's, even if nobody has paid them out yet. What counts is
+  when the checked day ended, not when someone asked the program to look.
+- Everything else goes to holders, including fees still sitting in the pool.
+- A late post can't save those fees. They go to holders first, then the timer resets.
+
+**Coming back.** A team can return at any time by posting. New fees and unlocks work as normal from then on. A team that is
+finished with a coin can simply stop posting, and holders get the fees.
+
+**Backup wallet.** Before the opening, a team can name a second wallet that is only able to post. It can't touch money or
+coins, and it can't be changed later. The team can keep its main wallet somewhere safe, and losing one wallet doesn't
+stop the posts.
+
+A post shows that someone is there. It doesn't show that they are working on anything.
 
 ## 6. Holder payouts
 

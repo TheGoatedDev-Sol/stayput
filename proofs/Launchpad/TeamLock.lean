@@ -2,13 +2,13 @@
 Buying is optional, from 0% to 20% of supply. Whatever the team buys is locked for a period it
 chooses (at least 30 days), then released in equal daily parts over a number of days it chooses (at least
 140, so at most 5% of the bag a week). A day only counts if the price held up and the team isn't behind on
-its weekly check-in. All other days unlock nothing. -/
+its check-ins (see `CheckIn.lean`). All other days unlock nothing. -/
 namespace Launchpad
 
 /-- One day of a coin's life, as far as the team's bag is concerned. -/
 structure BagDay where
   goodPrice : Bool
-  /-- The team hasn't missed its latest check-in, or has posted again since. -/
+  /-- The team was never more than 4 days behind on its check-ins that day. -/
   upToDate : Bool
 
 /-- Lock terms the program would accept. Weaker terms cannot be constructed. -/
@@ -65,12 +65,12 @@ theorem bad_day_pauses (t : LockTerms) (days : List BagDay) (h : t.lockDays ≤ 
     unlocked t (goodDays t (days ++ [⟨false, posted⟩])) = unlocked t (goodDays t days) :=
   nothing_unlocks_while_paused t days _ h (by simp [BagDay.counts])
 
-/-- While a check-in is missed, nothing new unlocks, whatever the price does. -/
+/-- While the team is behind on its check-ins, nothing new unlocks, whatever the price does. -/
 theorem missed_check_in_pauses (t : LockTerms) (days : List BagDay) (h : t.lockDays ≤ days.length) (good : Bool) :
     unlocked t (goodDays t (days ++ [⟨good, false⟩])) = unlocked t (goodDays t days) :=
   nothing_unlocks_while_paused t days _ h (by simp [BagDay.counts])
 
-/-- Once the lock is over, a day with a good price and no missed check-in does count. -/
+/-- Once the lock is over, a day with a good price and an up-to-date team does count. -/
 theorem good_day_counts (t : LockTerms) (days : List BagDay) (h : t.lockDays ≤ days.length) :
     goodDays t (days ++ [⟨true, true⟩]) = goodDays t days + 1 := by
   unfold goodDays; rw [List.drop_append_of_le_length h, List.countP_append]; rfl

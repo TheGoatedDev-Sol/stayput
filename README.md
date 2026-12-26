@@ -22,7 +22,8 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
    those fees were earned.
 4. **Second chances.** A failed check rolls over. After a failure it takes three good days in a row to be
    paid. Five failures and those fees go to holders.
-5. **Silence counts as leaving.** Miss two weekly check-ins in a row and all unpaid fees go to holders.
+5. **Silence counts as leaving.** After 4 days without an update the team's bag stops unlocking. After 7 days, all
+   fees still being checked go to holders, and so do new ones until the team posts again.
 6. **The rules never change.** Once a coin's window opens, nobody can change its rules, including us.
    Improvements only apply to future launches.
 

@@ -21,7 +21,8 @@
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
 | Buying a crashed coin for the payout | Coins put in the [holder vault](holder-vault.md) later wait 21 days before they earn | None, if fees are collected, decided and shared every day |
 | Team collects its own lost fees through hidden wallets | The same wait, and its public wallet and locked bag are excluded | Hidden wallets that were in the vault all along earn like anyone else, most of all in the first three weeks |
-| Fake or AI-written updates | Updates never release money or coins without a good price | None that matters |
+| Fake or AI-written updates | Updates never release money or coins without a good price | A bot can keep a coin looking alive. The price check still decides who is paid |
+| Someone steals the backup wallet | It can only post, never move money or coins | It can post fake updates in the team's name, and keep the timer going after the team leaves |
 | Wash trading to inflate fees | Every trade costs 1.50% | The team can get part of its own fees back |
 
 Two of these gaps, the hidden bag and the propped-up price, are proven in [`proofs/Launchpad/Limits.lean`](../proofs/Launchpad/Limits.lean).
@@ -30,6 +31,9 @@ Two of these gaps, the hidden bag and the propped-up price, are proven in [`proo
 
 A real project can fall more than 50% in a market crash and stay there for five days. Pricing in SOL
 and the second chances help, but some good teams will forfeit fees.
+
+A team that can't post for 7 days, for example because someone is ill or both of its wallets are lost, forfeits every fee
+still being checked.
 
 ## Technical
 
