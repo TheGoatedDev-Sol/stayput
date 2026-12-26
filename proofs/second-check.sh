@@ -5,9 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 modules=$(ls Launchpad/*.lean | grep -v Check | sed 's#/#.#; s#\.lean$##')
 theorems=$(sed -n 's/^#print axioms //p' Launchpad/Check.lean | sed '/^Launchpad\./!s/^/Launchpad./')
-lake env leanchecker $modules
-echo "leanchecker: accepted $(echo "$modules" | wc -w) files"
+(lake env leanchecker $modules && echo "leanchecker: accepted $(echo "$modules" | wc -w) files") & first=$!
 lake env leanexport Launchpad -- $theorems > .lake/second-check.export
 echo '{"export_file_path":".lake/second-check.export","permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":true,"nat_extension":true,"string_extension":true,"num_threads":4}' > .lake/second-check.json
 "$(lean --print-prefix)/bin/nanoda_bin" .lake/second-check.json
 echo "nanoda: accepted $(echo "$theorems" | wc -w) theorems"
+wait $first

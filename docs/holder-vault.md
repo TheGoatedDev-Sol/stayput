@@ -74,5 +74,6 @@ moves:
 - Coins put in later earn nothing during their wait.
 - No number can get too big for the program to handle for 136 years.
 
-The proofs are about the rules. They assume the program checks signatures and pays the right wallet. The program still has to
-be written, checked against these rules and audited by someone outside the project.
+The proofs are about the rules. The vault's code, in [`crates/holder-vault`](../crates/holder-vault), is checked by replaying
+random histories through the proven rules, which is strong evidence but not a proof. Checking signatures and paying the right
+wallet is up to the Solana program. All of it still needs an audit by someone outside the project.

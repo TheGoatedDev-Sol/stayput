@@ -1,0 +1,12 @@
+[package]
+name = "holder-vault"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "The Stay Put holder vault, with no Solana code in it"
+
+[workspace]
+
+[profile.release]
+overflow-checks = true
