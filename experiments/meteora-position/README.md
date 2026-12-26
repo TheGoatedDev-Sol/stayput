@@ -53,7 +53,7 @@ same transaction as its pool, and nobody can hold any before then.
 |---|---|
 | The failed launch leaves all the SOL in place | Yes |
 | Refunds one second before the 3 days are up | Rejected |
-| Everyone gets back exactly what they put in, in any order | Yes |
+| Everyone gets back exactly the SOL they bought with, in any order | Yes |
 | Taking someone else's refund, or a second one | Rejected |
 | Launching once refunds are open | Rejected |
 | Meteora recovers in time and the coin launches in the last second | Works |
@@ -101,7 +101,7 @@ is in [`crates/holder-vault`](../../crates/holder-vault/README.md).
 | Sold half | Keeps earning on the other half |
 | Sold everything before the payout, or bought in after the crash | Nothing |
 | Put coins in later | Nothing for 21 days, then their full time counts |
-| 700 random moves by 8 wallets | Every payment matches the ledger, and everyone can leave with all their coins |
+| 700 random moves by 20 wallets | Every deposit's total is within 20 lamports of the ledger, and everyone can leave with all their coins |
 
 | Attempt | Result |
 |---|---|

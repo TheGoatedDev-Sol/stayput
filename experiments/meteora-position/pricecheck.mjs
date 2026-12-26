@@ -169,6 +169,7 @@ const parts = {
     // The held half's fifth silent day is day 11, which can be closed 10 minutes after it ends.
     setTime(l.opens + 12 * DAY + 599); await settle(l, 0); const early = l.state(); setTime(now() + 1); await settle(l, 0); const z = l.state();
     check("with no readings at all, held fees go to holders and nothing gets stuck", early.today === 11 && early.holders === 0n && early.pending > 0n && z.today === 12 && z.pending === 0n && z.holders === early.pending && await solvent(l), `${sol(z.holders)} for holders`);
+    env.svm.addProgram(addr(DAMM), fs.readFileSync("local/cp_amm.so"));   // the next part needs the real one
   },
   async costs() {
     const l = await coin(); until(l, 0, 3600); const r = read(l), units = Number(r.computeUnitsConsumed()); await l.move(l.market, 1.5); const c = await send([l.collectIx(l.robot)], [l.robot]);

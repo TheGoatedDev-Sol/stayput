@@ -45,7 +45,7 @@ removed, which has to happen before real launches and can be checked on Solana.
 | Put coins in just before a payout, or after a crash | They earn nothing for the first 21 days |
 | Pass the same coins between wallets | They wait 21 days and start from zero each time |
 | Split coins over many wallets | Same total |
-| Be almost alone in the vault | Fees wait until at least 1% of the supply is earning, with at least a day's worth of time |
+| Be almost alone in the vault | Fees wait until at least 1% of the supply is earning, and everyone's time adds up to at least 1% held for a day |
 | Claim twice | The second claim pays nothing |
 | Take someone else's coins or SOL | Only the owner can take coins out, and claims only pay the owner |
 

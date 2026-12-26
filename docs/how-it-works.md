@@ -76,7 +76,8 @@ Anyone can trigger a launch as soon as the window closes, so this should almost 
 where the pool can't be created at all, for example if Meteora changes or blocks pool creation.
 
 - If the coin hasn't launched **3 days after its window closes**, launching stops for good and refunds open.
-- Every buyer, the team included, gets back exactly the SOL they put in. Network fees aren't covered.
+- Every buyer, the team included, gets back exactly the SOL they put in. Network fees and the small storage deposit for
+  the purchase record aren't covered.
 - Anyone can trigger a refund, but the SOL only goes to the wallet that paid it.
 - A coin that has launched can never be refunded this way.
 

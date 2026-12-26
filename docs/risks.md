@@ -19,7 +19,7 @@
 | Team dips its own price so its fees get a low mark | It takes dips across all but one of the slots in an hour | Can pay off in an hour when trading volume is several times the pool |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
-| Buying a crashed coin for the payout | Coins put in the [holder vault](holder-vault.md) later wait 21 days before they earn | None, if fees are shared every day |
+| Buying a crashed coin for the payout | Coins put in the [holder vault](holder-vault.md) later wait 21 days before they earn | None, if fees are collected, decided and shared every day |
 | Team collects its own lost fees through hidden wallets | The same wait, and its public wallet and locked bag are excluded | Hidden wallets that were in the vault all along earn like anyone else, most of all in the first three weeks |
 | Fake or AI-written updates | Updates never release money | None that matters |
 | Wash trading to inflate fees | Every trade costs 1.50% | The team can get part of its own fees back |
