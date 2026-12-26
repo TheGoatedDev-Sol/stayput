@@ -3,7 +3,7 @@
 # nanoda, which was written separately in Rust. Run `lake build` first. Its files go in the ignored .lake folder.
 set -euo pipefail
 cd "$(dirname "$0")"
-modules=$(ls Launchpad/*.lean | grep -v Check | sed 's#/#.#; s#\.lean$##')
+modules=$(ls Launchpad/*.lean | grep -v '/Check\.lean$' | sed 's#/#.#; s#\.lean$##')
 theorems=$(sed -n 's/^#print axioms //p' Launchpad/Check.lean | sed '/^Launchpad\./!s/^/Launchpad./')
 (lake env leanchecker $modules && echo "leanchecker: accepted $(echo "$modules" | wc -w) files") & first=$!
 lake env leanexport Launchpad -- $theorems > .lake/second-check.export
