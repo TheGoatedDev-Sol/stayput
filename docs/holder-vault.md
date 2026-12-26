@@ -4,25 +4,35 @@ When a team loses its fees, they go to holders. A Solana program can see how man
 it has had them, and the same coins could be passed between wallets and counted twice. So coins earn while they sit in a
 vault.
 
-> **Your share = your coins × the seconds they've been in the vault, out of everyone's.**
+> **Your share = your coins × the time they've been in the vault, out of everyone's.**
 
 ## How it works
 
-- **Opening buyers start in the vault.** Their coins are put in for them, and their time counts from when trading opens.
-- **Anyone else** can put coins in at any time. Their time counts from that moment.
-- **Take out any amount at any time.** There is no lock, no fee and no waiting. To sell on another site, take coins out first.
-- **What you've earned stays yours** after you take your coins out. You can claim it later.
-- **Taking out part** takes the same part of your time with it. What's left keeps its age.
+- **Opening buyers start in the vault.** All their coins count from when trading opens, however late they are handed out.
+- **Anyone else can put coins in at any time.** They start earning after **21 days**†, and then their full time counts.
+- **Take out any amount at any time,** even during the 21 days. There is no lock, no fee and no waiting. To sell on another
+  site, take coins out first.
+- **What you've earned stays yours** after you take coins out. You can claim it later.
+- **Each deposit keeps its own arrival time.** Taking some coins out doesn't change the time of the rest.
 - **The team's locked bag isn't in the vault,** and the team's public wallet can't join.
 
-Example: 10 SOL goes to holders. You and Sam each have 100 coins in the vault, you for 30 days and Sam for 10. You get
-7.5 SOL and Sam gets 2.5. Someone who put in 1,000 coins a second earlier gets almost nothing.
+Example: you and Sam each have 100 coins in the vault, you for 60 days and Sam for 30. When 9 SOL is shared, you get 6 and Sam
+gets 3. Someone who put in 1,000 coins last week gets nothing.
+
+† Design choice, like the 1% below.
+
+## Why 21 days
+
+A fee is decided at the latest by the end of day 19 after it was collected. Someone who sees a crash and buys cheap coins to
+collect that day's fees will still be waiting when they're shared. Without the wait, someone could buy 10% of the supply
+after a crash and take nearly half the payout within days. The team could do the same with other wallets and win its own
+fees back.
 
 ## Who controls it
 
-The vault belongs to the program, not to a wallet. Coins only leave when their owner signs, and the program has no
-instruction that lets the team, the platform or anyone else move or freeze them. That promise only holds once the program's
-upgrade authority has been removed, which has to happen before real launches and can be checked on Solana.
+The vault belongs to the program, not to a wallet. Only a deposit's owner can take its coins out, and no rule lets the team,
+the platform or anyone else move or freeze them. That promise only holds once the program's upgrade authority has been
+removed, which has to happen before real launches and can be checked on Solana.
 
 **The remaining risk is a bug.** That is why the vault is small, proven, and separate from everything else.
 
@@ -30,25 +40,34 @@ upgrade authority has been removed, which has to happen before real launches and
 
 | Attempt | What happens |
 |---|---|
-| Put coins in just before a payout | They have no time yet, so they earn nothing |
-| Pass the same coins between wallets | They start again from zero each time |
-| Split coins over many wallets | Exactly the same total |
-| Be the only one in an almost empty vault | Fees wait until the vault holds the equivalent of 1% of the supply for a day |
+| Put coins in just before a payout, or after a crash | They earn nothing for the first 21 days |
+| Pass the same coins between wallets | They wait 21 days and start from zero each time |
+| Split coins over many wallets | Same total |
+| Be almost alone in the vault | Fees wait until at least 1% of the supply is earning, with at least a day's worth of time |
 | Claim twice | The second claim pays nothing |
-| Take someone else's coins or SOL | Needs the owner's signature, and claims only go to the owner |
+| Take someone else's coins or SOL | Only the owner can take coins out, and claims only pay the owner |
 
 ## What this doesn't stop
 
-- **Buying a crashed coin for the payout.** It takes at least five bad days before fees go to holders, so someone can see it
-  coming, buy cheaply and wait in the vault. They still earn less per coin than people who were there longer.
-- **The team using other wallets.** Hidden wallets can put coins in like anyone else.
+- **Hidden team wallets that were there all along.** They earn like any other holder, so a team with a big hidden bag gets
+  part of its lost fees back.
+- **Buying in and waiting.** After 21 days a newcomer shares in later fees. Longer-standing coins still earn more each.
+- **Slow sharing.** Fees are shared when someone triggers it, which anyone can do. If nobody does for days, the 21 days
+  protect less, and people who leave in the meantime miss out. The site should trigger it every day.
+- **An empty vault.** If less than 1% of the supply is earning, the SOL waits until enough coins are. If that never happens,
+  it stays there.
 - **Coins outside the vault earn nothing,** even if their owner held from the start.
 
 ## What is proven
 
 [`proofs/Launchpad/HolderVault.lean`](../proofs/Launchpad/HolderVault.lean) covers any number of holders and any order of
-moves: every coin is always there, owners can always take theirs out, nobody else can touch them, and payouts never exceed
-the SOL that came in.
+moves:
 
-The proofs are about the rules, not the program's compiled code. The program's logic is checked against them on random
-inputs, and it still needs an outside audit.
+- Every coin is always there, and its owner can always take it out.
+- Nobody else can move a holder's coins, change their time or take what they earned.
+- Every lamport is waiting, in the vault or paid out, and the vault never owes more than it has.
+- Coins put in later earn nothing during their wait.
+- No number can get too big for the program to handle.
+
+The proofs are about the rules. They assume the program checks signatures and pays the right wallet. The program still has to
+be written, checked against these rules and audited by someone outside the project.

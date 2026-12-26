@@ -150,7 +150,8 @@ Posting never releases money by itself, so junk updates gain nothing.
 Forfeited fees are split among the coins in the [holder vault](holder-vault.md).
 
 - Share = coins × time in the vault, out of everyone's.
-- Opening buyers start in the vault. Anyone else can put coins in, and everyone can take theirs out at any time.
+- Opening buyers start in the vault. Anyone else can put coins in, which start earning after 21 days†.
+- Everyone can take their coins out at any time.
 - Coins taken out stop earning, but SOL already earned stays claimable.
 - The team's locked bag, its public wallet and the liquidity pool are excluded. Hidden wallets can't be.
 - Splitting coins across wallets never pays more.
