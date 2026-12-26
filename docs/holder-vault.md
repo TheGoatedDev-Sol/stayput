@@ -60,6 +60,8 @@ removed, which has to happen before real launches and can be checked on Solana.
   the meantime miss out.
 - **An empty vault.** If less than 1% of the supply is earning, the SOL waits until enough coins are. Someone who joins later
   can then get part or all of it. If nobody does, it stays there.
+- **Coins sent to the vault's address by a normal transfer are lost.** Nobody is recorded as their owner. Use the deposit
+  button.
 - **Coins outside the vault earn nothing,** even if their owner held from the start.
 
 ## What is proven
@@ -76,4 +78,5 @@ moves:
 
 The proofs are about the rules. The vault's code, in [`crates/holder-vault`](../crates/holder-vault), is checked by replaying
 random histories through the proven rules, which is strong evidence but not a proof. Checking signatures and paying the right
-wallet is up to the Solana program. All of it still needs an audit by someone outside the project.
+wallet is up to the Solana program, which has only been [tested](../experiments/meteora-position/README.md), locally and against
+Meteora's real program. All of it still needs an audit by someone outside the project.

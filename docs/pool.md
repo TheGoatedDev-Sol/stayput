@@ -64,6 +64,8 @@ otherwise create its pool first and block the launch.
 A third test runs the price check on real Meteora pools for weeks of simulated time: coins that hold, crash and recover,
 and people trying to cheat.
 
+A fourth test pays lost fees to holders through the holder vault, and tries to steal from it, cheat it and block it.
+
 ## To check before building
 
 - Meteora's licence is noncommercial. Using the deployed program is different from copying the code, but a lawyer

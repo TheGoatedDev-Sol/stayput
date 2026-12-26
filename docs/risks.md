@@ -19,7 +19,8 @@
 | Team dips its own price so its fees get a low mark | It takes dips across all but one of the slots in an hour | Can pay off in an hour when trading volume is several times the pool |
 | Team waits for fees to release, then dumps | 7 days of the held half are always at stake | Fees already paid are gone |
 | Slow bleed that stays just above 50% | None | The team is paid as normal |
-| Buying a dying coin for the payout | Payout weight includes time held | Early buyers of a dead coin may still gain |
+| Buying a crashed coin for the payout | Coins put in the [holder vault](holder-vault.md) later wait 21 days before they earn | None, if fees are shared every day |
+| Team collects its own lost fees through hidden wallets | The same wait, and its public wallet and locked bag are excluded | Hidden wallets that were in the vault all along earn like anyone else, most of all in the first three weeks |
 | Fake or AI-written updates | Updates never release money | None that matters |
 | Wash trading to inflate fees | Every trade costs 1.50% | The team can get part of its own fees back |
 
@@ -34,6 +35,8 @@ and the second chances help, but some good teams will forfeit fees.
 
 - **Price check:** every payout depends on it, which makes it the most sensitive part of the program. On Meteora it
   needs at least one honest recorder that rarely misses. See [Price check](price-check.md#it-depends-on-honest-recording).
+- **Holder vault:** a bug there could cost holders their coins, not just fees. It has its own accounts, taking coins out
+  depends on nothing else in the program, and holders can leave at any time.
 - **Relying on Meteora:** if coins trade there, Meteora could change fees, disable a pool or upgrade its
   program. See [Trading pool](pool.md).
 - **Locked programs can't be fixed.** Nobody can change the rules on a live coin, and nobody can repair a bug
