@@ -2,6 +2,7 @@
 //! transaction that creates the coin, creates a Meteora pool with all the SOL and locks it for good.
 //!
 //! The coin does not exist until that transaction, so nobody can create its pool first.
+use holder_vault::{Seat, Vault};
 use price_check::{Check, Day};
 use solana_program::{
     account_info::AccountInfo, clock::Clock, declare_id, entrypoint, entrypoint::ProgramResult,
@@ -40,11 +41,14 @@ const UNREADABLE_POOL: u32 = 11;
 const WRONG_DAY: u32 = 12;
 /// Errors from the price check logic start here.
 const LOGIC: u32 = 20;
+/// Errors from the holder vault logic start here.
+const HOLDER_LOGIC: u32 = 40;
 /// Placeholder. The real one would be a wallet that needs several people to sign.
 const PLATFORM: Pubkey = Pubkey::new_from_array(*b"stay put test platform address  ");
 
 type Res<T> = Result<T, ProgramError>;
 fn logic(e: price_check::Error) -> ProgramError { ProgramError::Custom(LOGIC + e as u32) }
+fn holder_logic(e: holder_vault::Error) -> ProgramError { ProgramError::Custom(HOLDER_LOGIC + e as u32) }
 /// Refuses a negative clock instead of reading it as a huge number.
 fn now() -> Res<u64> { u64::try_from(Clock::get()?.unix_timestamp).map_err(|_| ProgramError::InvalidArgument) }
 fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(ProgramError::Custom(code)) } }
@@ -53,6 +57,8 @@ fn need(ok: bool, code: u32) -> ProgramResult { if ok { Ok(()) } else { Err(Prog
 const LAUNCH_SIZE: usize = 129;
 /// Layout: SOL 0..8, handed out 8.
 const RECEIPT_SIZE: usize = 9;
+/// A seat in the holder vault, then who paid for its storage, then its launch.
+const SEAT_SIZE: usize = Seat::SIZE + 64;
 
 fn get(a: &AccountInfo, at: usize) -> Res<u64> {
     let d = a.try_borrow_data()?;
@@ -96,7 +102,8 @@ entrypoint!(process);
 fn process(id: &Pubkey, a: &[AccountInfo], data: &[u8]) -> ProgramResult {
     let (tag, d) = data.split_first().ok_or(ProgramError::InvalidInstructionData)?;
     match tag { 0 => open(id, a, d), 1 => buy(id, a, d), 2 => launch(id, a, d), 3 => hand_out(id, a), 4 => record(id, a), 5 => refund(id, a),
-        6 => collect(id, a), 7 => settle(id, a), 8 => pay_out(id, a, d), _ => Err(ProgramError::InvalidInstructionData) }
+        6 => collect(id, a), 7 => settle(id, a), 8 => pay_out(id, a, d),
+        9 => open_holders(id, a), 10 => put_in(id, a, d), 11 => activate(id, a), 12 => take_out(id, a, d), 13 => share(id, a), 14 => claim(id, a), _ => Err(ProgramError::InvalidInstructionData) }
 }
 fn derive(id: &Pubkey, kind: &[u8], launch: &Pubkey) -> (Pubkey, u8) { Pubkey::find_program_address(&[kind, launch.as_ref()], id) }
 fn ours(id: &Pubkey, launch: &AccountInfo) -> ProgramResult { need(launch.owner == id && launch.data_len() == LAUNCH_SIZE, WRONG_ACCOUNT) }
@@ -213,24 +220,165 @@ fn launch(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     pay(&vk, caller.key, vault.lamports(), a, &[vs])
 }
 
-/// Anyone may call this for any buyer. Accounts: caller, launch, receipt, buyer, mint, vault, vault coins,
-/// destination, destination owner, token, system, associated token program.
-fn hand_out(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
-    let [caller, l, receipt, buyer, mint, vault, coins, to, to_owner, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+fn is_team(l: &AccountInfo, who: &Pubkey) -> Res<bool> { Ok(l.try_borrow_data()?[1..33] == who.to_bytes()) }
+fn move_tokens(from: &Pubkey, to: &Pubkey, owner: &Pubkey, amount: u64, a: &[AccountInfo], seeds: &[&[&[u8]]]) -> ProgramResult {
+    call(token::ID, vec![w(from), w(to), rs(owner)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, seeds)
+}
+
+/// Once, right after launch, by anyone. The team's coins go to a locked address and everyone else's into the holder vault.
+/// Accounts: caller, launch, check, mint, vault, vault coins, lock, lock coins, holders, holders coins, holders SOL, SOL mint,
+/// token, system, associated token program.
+fn open_holders(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [caller, l, check, mint, vault, coins, lock, lock_coins, holders, holder_coins, holder_sol, ..] = a
+    else { return Err(ProgramError::NotEnoughAccountKeys) };
     ours(id, l)?;
     need(l.try_borrow_data()?[0] == 1, NOT_LAUNCHED)?;
-    let (vk, vb) = derive(id, b"vault", l.key);
+    check_of(id, l, check)?;
+    let ((vk, vb), (hk, hb), lk) = (derive(id, b"vault", l.key), derive(id, b"holders", l.key), derive(id, b"lock", l.key).0);
+    need(*vault.key == vk && *holders.key == hk && *lock.key == lk && *mint.key == derive(id, b"mint", l.key).0, WRONG_ACCOUNT)?;
+    need(*coins.key == ata_of(&vk, mint.key) && *lock_coins.key == ata_of(&lk, mint.key), WRONG_ACCOUNT)?;
+    need(*holder_coins.key == ata_of(&hk, mint.key) && *holder_sol.key == ata_of(&hk, &wsol::ID), WRONG_ACCOUNT)?;
+    need(holders.owner != id, ALREADY_DONE)?;
+    create(caller.key, &[], holders, &[b"holders", l.key.as_ref(), &[hb]], Vault::SIZE, *id, a)?;
+    create_ata(caller.key, lock_coins.key, &lk, mint.key, a)?;
+    create_ata(caller.key, holder_coins.key, &hk, mint.key, a)?;
+    create_ata(caller.key, holder_sol.key, &hk, &wsol::ID, a)?;
+    let team = bought(get(l, 57)?, l)?;
+    let everyone_else = HALF - team;
+    let opens = Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.opens();
+    Vault::create(&mut holders.try_borrow_mut_data()?, opens, everyone_else).map_err(holder_logic)?;
+    let seeds: &[&[u8]] = &[b"vault", l.key.as_ref(), &[vb]];
+    move_tokens(coins.key, lock_coins.key, &vk, team, a, &[seeds])?;
+    move_tokens(coins.key, holder_coins.key, &vk, everyone_else, a, &[seeds])
+}
+/// Coins for this much SOL in the opening window.
+fn bought(sol: u64, l: &AccountInfo) -> Res<u64> { Ok((HALF as u128 * sol as u128 / get(l, 49)? as u128) as u64) }
+
+/// Our holder vault for this launch.
+fn holders_of(id: &Pubkey, l: &AccountInfo, holders: &AccountInfo) -> Res<u8> {
+    ours(id, l)?;
+    let (key, bump) = derive(id, b"holders", l.key);
+    need(holders.owner == id && *holders.key == key, WRONG_ACCOUNT)?;
+    Ok(bump)
+}
+/// A seat of this launch.
+fn seat_of(id: &Pubkey, l: &AccountInfo, seat: &AccountInfo) -> ProgramResult {
+    need(seat.owner == id && seat.data_len() == SEAT_SIZE && seat.try_borrow_data()?[Seat::SIZE + 32..] == l.key.to_bytes(), WRONG_ACCOUNT)
+}
+/// Opening buyers have seat 0. Later deposits use any other number.
+fn create_seat(id: &Pubkey, payer: &AccountInfo, l: &AccountInfo, seat: &AccountInfo, owner: &Pubkey, n: u64, a: &[AccountInfo]) -> ProgramResult {
+    let n = n.to_le_bytes();
+    let (key, bump) = Pubkey::find_program_address(&[b"seat", l.key.as_ref(), owner.as_ref(), &n], id);
+    need(*seat.key == key, WRONG_ACCOUNT)?;
+    need(seat.owner != id, ALREADY_DONE)?;
+    create(payer.key, &[], seat, &[b"seat", l.key.as_ref(), owner.as_ref(), &n, &[bump]], SEAT_SIZE, *id, a)?;
+    let mut d = seat.try_borrow_mut_data()?;
+    d[Seat::SIZE..Seat::SIZE + 32].copy_from_slice(payer.key.as_ref());
+    d[Seat::SIZE + 32..].copy_from_slice(l.key.as_ref());
+    Ok(())
+}
+/// Runs one move of the holder vault on a seat.
+fn with_seat<T>(holders: &AccountInfo, seat: &AccountInfo, f: impl FnOnce(&mut Vault, &mut Seat) -> Result<T, holder_vault::Error>) -> Res<T> {
+    let (mut v, mut s) = (holders.try_borrow_mut_data()?, seat.try_borrow_mut_data()?);
+    f(&mut Vault::load(&mut v).map_err(holder_logic)?, &mut Seat::load(&mut s[..Seat::SIZE]).map_err(holder_logic)?).map_err(holder_logic)
+}
+
+/// Gives an opening buyer their seat in the holder vault, where their coins already are. Anyone may call this for any buyer.
+/// It makes no difference when. Accounts: caller, launch, receipt, buyer, holders, seat, system.
+fn hand_out(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [caller, l, receipt, buyer, holders, seat, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    holders_of(id, l, holders)?;
     let key = Pubkey::find_program_address(&[b"buy", l.key.as_ref(), buyer.key.as_ref()], id).0;
-    need(*receipt.key == key && receipt.owner == id && *vault.key == vk && *mint.key == derive(id, b"mint", l.key).0, WRONG_ACCOUNT)?;
+    need(*receipt.key == key && receipt.owner == id && !is_team(l, buyer.key)?, WRONG_ACCOUNT)?;
     need(receipt.try_borrow_data()?[8] == 0, ALREADY_DONE)?;
-    // The team's coins go to a locked address, everyone else's to their own wallet.
-    let team = l.try_borrow_data()?[1..33] == buyer.key.to_bytes();
-    let owner = if team { derive(id, b"lock", l.key).0 } else { *buyer.key };
-    need(*to_owner.key == owner && *to.key == ata_of(&owner, mint.key) && *coins.key == ata_of(&vk, mint.key), WRONG_ACCOUNT)?;
     receipt.try_borrow_mut_data()?[8] = 1;
-    create_ata(caller.key, to.key, &owner, mint.key, a)?;
-    let amount = (HALF as u128 * get(receipt, 0)? as u128 / get(l, 49)? as u128) as u64;
-    call(token::ID, vec![w(coins.key), w(to.key), rs(&vk)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, &[&[b"vault", l.key.as_ref(), &[vb]]])
+    create_seat(id, caller, l, seat, buyer.key, 0, a)?;
+    let (mut v, mut s) = (holders.try_borrow_mut_data()?, seat.try_borrow_mut_data()?);
+    Vault::load(&mut v).map_err(holder_logic)?
+        .seat_opening_buyer(&mut s[..Seat::SIZE], &buyer.key.to_bytes(), bought(get(receipt, 0)?, l)?).map_err(holder_logic)
+}
+
+/// Puts coins in the holder vault. The number picks the seat's address, any unused one except 0.
+/// Accounts: owner, launch, holders, seat, from, holders coins, token, system.
+fn put_in(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
+    let [owner, l, holders, seat, from, coins, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    if !owner.is_signer { return Err(ProgramError::MissingRequiredSignature); }
+    holders_of(id, l, holders)?;
+    let (n, amount) = (arg64(d, 0)?, arg64(d, 8)?);
+    need(n != 0 && *coins.key == ata_of(holders.key, &derive(id, b"mint", l.key).0) && !is_team(l, owner.key)?, WRONG_ACCOUNT)?;
+    create_seat(id, owner, l, seat, owner.key, n, a)?;
+    {
+        let (mut v, mut s) = (holders.try_borrow_mut_data()?, seat.try_borrow_mut_data()?);
+        Vault::load(&mut v).map_err(holder_logic)?.put_in(&mut s[..Seat::SIZE], &owner.key.to_bytes(), amount, now()?).map_err(holder_logic)?;
+    }
+    let before = get(coins, 64)?;
+    move_tokens(from.key, coins.key, owner.key, amount, a, &[])?;
+    need(get(coins, 64)?.checked_sub(before) == Some(amount), WRONG_ACCOUNT)
+}
+
+/// Starts a deposit earning once its wait is over. Anyone may call this. Accounts: launch, holders, seat.
+fn activate(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [l, holders, seat, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    holders_of(id, l, holders)?;
+    seat_of(id, l, seat)?;
+    let now = now()?;
+    with_seat(holders, seat, |v, s| v.activate(s, now))
+}
+
+/// Takes coins out, to any account the owner names. Needs nothing but the vault, the seat and the token program, so no
+/// other failure can block it. Accounts: owner, launch, holders, seat, holders coins, destination, token.
+fn take_out(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
+    let [owner, l, holders, seat, coins, to, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    if !owner.is_signer { return Err(ProgramError::MissingRequiredSignature); }
+    let bump = holders_of(id, l, holders)?;
+    seat_of(id, l, seat)?;
+    need(*coins.key == ata_of(holders.key, &derive(id, b"mint", l.key).0) && to.key != coins.key, WRONG_ACCOUNT)?;
+    let amount = arg64(d, 0)?;
+    with_seat(holders, seat, |v, s| v.take_out(s, &owner.key.to_bytes(), amount))?;
+    move_tokens(coins.key, to.key, holders.key, amount, a, &[&[b"holders", l.key.as_ref(), &[bump]]])
+}
+
+/// Moves the fees a team lost into the holder vault and shares them out. If too few coins are earning, the SOL waits there.
+/// Anyone may call this. Accounts: launch, check, vault, vault SOL, holders, holders SOL, token.
+fn share(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [l, check, vault, sol, holders, holder_sol, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    holders_of(id, l, holders)?;
+    check_of(id, l, check)?;
+    let (vk, vb) = derive(id, b"vault", l.key);
+    need(*vault.key == vk && *sol.key == ata_of(&vk, &wsol::ID) && *holder_sol.key == ata_of(holders.key, &wsol::ID), WRONG_ACCOUNT)?;
+    let amount = Check::load(&mut check.try_borrow_mut_data()?).map_err(logic)?.take_holders();
+    {
+        let mut v = holders.try_borrow_mut_data()?;
+        let mut v = Vault::load(&mut v).map_err(holder_logic)?;
+        v.fees_arrive(amount).map_err(holder_logic)?;
+        match v.share_out(now()?) { Ok(()) | Err(holder_vault::Error::NotEnoughHolders) => {} Err(e) => return Err(holder_logic(e)) }
+    }
+    move_tokens(sol.key, holder_sol.key, &vk, amount, a, &[&[b"vault", l.key.as_ref(), &[vb]]])
+}
+
+/// Pays a seat's owner what it earned. Anyone may call this, the destination is fixed. A seat with no coins left is closed,
+/// and its storage deposit goes back to whoever paid it. Accounts: caller, launch, holders, seat, whoever paid for the seat,
+/// holders SOL, destination, owner, SOL mint, token, system, associated token program.
+fn claim(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
+    let [caller, l, holders, seat, payer, sol, to, owner, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    let bump = holders_of(id, l, holders)?;
+    seat_of(id, l, seat)?;
+    need(seat.try_borrow_data()?[Seat::SIZE..Seat::SIZE + 32] == payer.key.to_bytes(), WRONG_ACCOUNT)?;
+    let (who, amount, empty) = with_seat(holders, seat, |v, s| { let x = v.claim(s)?; Ok((s.owner(), x, s.is_empty())) })?;
+    need(owner.key.to_bytes() == who && *to.key == ata_of(owner.key, &wsol::ID) && *sol.key == ata_of(holders.key, &wsol::ID), WRONG_ACCOUNT)?;
+    create_ata(caller.key, to.key, owner.key, &wsol::ID, a)?;
+    move_tokens(sol.key, to.key, holders.key, amount, a, &[&[b"holders", l.key.as_ref(), &[bump]]])?;
+    if empty { close(seat, payer)?; }
+    Ok(())
+}
+/// Closes an account of ours and returns its storage deposit.
+fn close(x: &AccountInfo, payer: &AccountInfo) -> ProgramResult {
+    let rent = x.lamports();
+    **payer.try_borrow_mut_lamports()? = payer.lamports().checked_add(rent).ok_or(ProgramError::ArithmeticOverflow)?;
+    **x.try_borrow_mut_lamports()? = 0;
+    x.try_borrow_mut_data()?.fill(0);
+    x.assign(&system::ID);
+    x.resize(0)
 }
 
 /// Emergency exit, for a coin that still hasn't launched 3 days after its window closed. Anyone may call this for
@@ -337,15 +485,8 @@ fn settle(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
         c.close_days(now()?).map_err(logic)?;
         c.settle(&mut d).map_err(logic)?
     };
-    if finished {
-        // Nothing left in it, and a finished day can't get new fees, so it can never be needed again.
-        let rent = day.lamports();
-        **payer.try_borrow_mut_lamports()? = payer.lamports().checked_add(rent).ok_or(ProgramError::ArithmeticOverflow)?;
-        **day.try_borrow_mut_lamports()? = 0;
-        day.try_borrow_mut_data()?.fill(0);
-        day.assign(&system::ID);
-        day.resize(0)?;
-    }
+    // Nothing left in it, and a finished day can't get new fees, so it can never be needed again.
+    if finished { close(day, payer)?; }
     Ok(())
 }
 
@@ -368,5 +509,5 @@ fn pay_out(id: &Pubkey, a: &[AccountInfo], d: &[u8]) -> ProgramResult {
     };
     need(*vault.key == vk && *sol.key == ata_of(&vk, &wsol::ID) && *to_owner.key == owner && *to.key == ata_of(&owner, &wsol::ID), WRONG_ACCOUNT)?;
     create_ata(caller.key, to.key, &owner, &wsol::ID, a)?;
-    call(token::ID, vec![w(sol.key), w(to.key), rs(&vk)], [&[3u8][..], &amount.to_le_bytes()].concat(), a, &[&[b"vault", l.key.as_ref(), &[vb]]])
+    move_tokens(sol.key, to.key, &vk, amount, a, &[&[b"vault", l.key.as_ref(), &[vb]]])
 }

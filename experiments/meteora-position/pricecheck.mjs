@@ -26,10 +26,7 @@ async function ready(l) {
   const sol = ata(WSOL, l.market.publicKey), coins = ata(l.mint, l.market.publicKey);
   await send([spl.createAssociatedTokenAccountInstruction(l.market.publicKey, sol, l.market.publicKey, WSOL), spl.createAssociatedTokenAccountInstruction(l.market.publicKey, coins, l.market.publicKey, l.mint)], [l.market]);
   await handOutAll(l);
-  // Stand in for thousands of holders: hand their coins to one wallet by editing the local copy.
-  const d = Buffer.from(env.svm.getAccount(addr(coins)).data); let sum = 0n;
-  for (const k of l.buyers.keys()) { const a = env.svm.getAccount(addr(ata(l.mint, new PublicKey(k)))), b = Buffer.from(a.data); sum += b.readBigUInt64LE(64); b.writeBigUInt64LE(0n, 64); env.svm.setAccount({ ...a, data: b }); }
-  d.writeBigUInt64LE(sum, 64); env.svm.setAccount({ ...env.svm.getAccount(addr(coins)), data: d });
+  for (const [k, who] of l.keys) await send([l.takeOutIx(who.publicKey, 0, l.seat(who.publicKey).coins, coins)], [who]);
   l.opens = now() + DELAY; l.dust = await balance(l.sol); l.robot = person(100); l.fees = 0n;
   const tx = new Transaction().add(l.recordIx()); tx.recentBlockhash = env.svm.latestBlockhash(); tx.feePayer = l.robot.publicKey; tx.sign(l.robot);
   l.reading = getTransactionDecoder().decode(tx.serialize());

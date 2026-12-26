@@ -27,7 +27,7 @@ coin, creates the pool, puts all the SOL in it and locks it. Anyone can send tha
 | Wallet cap and team cap during the window, including topping up | Enforced |
 | Buying after the window closes, or launching before it does | Rejected |
 | All the SOL and half the coins end up in the pool, locked, at the price everyone paid | Yes |
-| Every buyer gets exactly their share, once, in their own wallet | Yes |
+| Every buyer gets exactly their share, once, in the [holder vault](../../docs/holder-vault.md) | Yes |
 | The team's coins go to a locked address | Yes |
 | Trading works and our program collects its 1.20% | Yes |
 | Launches of 0.01 SOL, 1 SOL and 20,000 SOL | Work |
@@ -40,7 +40,7 @@ Attempts to block or cheat a launch:
 | Whoever triggers the launch sets a price 1% too high or too low | Rejected |
 | A stranger sends SOL to the launch's addresses beforehand | Launch still works |
 | Launch twice, or collect coins twice | Rejected |
-| Redirect a buyer's coins, or the fees | Rejected |
+| Redirect the fees | Rejected |
 | Create the coin's pool first, to block the launch | Not possible in this design. See below |
 
 **Why the coin must not exist before launch.** Meteora allows one pool of this type per pair. Creating it takes at least

@@ -20,7 +20,8 @@ async function main() {
   await rejected("nobody can launch before the window closes", [l.launchIx(payer)], [payer], CODE.open);
   setTime(now() + HOURS_48);
   await rejected("nobody can buy after the window closes", [l.buyIx(first, 1)], [first], CODE.closed);
-  await rejected("coins can't be handed out before launch", [l.handOutIx(payer, first.publicKey)], [payer], CODE.early);
+  await rejected("the holder vault can't open before launch", [l.openHoldersIx(payer)], [payer], CODE.early);
+  await rejected("coins can't be handed out before launch", [l.handOutIx(payer, first.publicKey)], [payer], CODE.account);
   // A stranger sends SOL to every address the launch will use, which breaks careless programs.
   const dust = [l.vault, l.mint, l.nft, l.nftAccount, l.pool, l.position, l.a, l.b, l.coins];
   for (const k of dust) fund(k, .001);
@@ -33,10 +34,11 @@ async function main() {
   const rent = env.svm.minimumBalanceForRentExemption(165n), gift = 1_000_000n - rent;
   let bad = await inspect(l, gift > 0n ? gift : 0n); check("all the SOL and half the coins are in the pool, locked, at the opening price", !bad.length, bad.join("; ") || `${Number(l.total) / SOL} SOL`);
   await rejected("it can't be launched twice", [l.launchIx(payer)], [payer], CODE.done);
-  await rejected("one buyer's coins can't be sent to someone else", [l.handOutIx(thief, first.publicKey, thief.publicKey)], [thief], CODE.account);
   const { sum, wrong } = await handOutAll(l);
   check("every buyer got exactly their share, at the same price", wrong === 0 && sum <= HALF && HALF - sum < BigInt(l.buyers.size), `${l.buyers.size} buyers, ${HALF - sum} of 500,000,000,000,000 units left from rounding`);
   await rejected("nobody can collect their coins twice", [l.handOutIx(payer, first.publicKey)], [payer], CODE.done);
+  await rejected("the holder vault can't be opened twice", [l.openHoldersIx(payer)], [payer], CODE.done);
+  check("the holder vault holds exactly everyone else's coins", await balance(l.heldCoins) === l.held().coins && l.held().unseated < BigInt(l.buyers.size), `${l.held().unseated} units unassigned from rounding`);
   check("the team's coins went to a locked address, not its wallet", !env.svm.getAccount(addr(ata(l.mint, team.publicKey))).exists && await balance(ata(l.mint, l.lock)) > 0n);
   const trader = person(20), launched = now(), had = await balance(l.sol); setTime(launched + DELAY - 1);
   let e = ""; try { await l.trade(trader, 10 * SOL); } catch (x) { e = why(x); }
@@ -87,7 +89,8 @@ async function main() {
   await rejected("no refunds one second before the 3 days are up", [r.refundIx(biggest)], [payer], CODE.wait);
   setTime(closes + DAYS_3);
   await rejected("nobody can take someone else's refund", [r.refundIx(thief.publicKey, biggest)], [thief], CODE.account);
-  await rejected("coins can't be handed out instead", [r.handOutIx(payer, tiny[0].publicKey)], [payer], CODE.early);
+  await rejected("the holder vault can't open instead", [r.openHoldersIx(payer)], [payer], CODE.early);
+  await rejected("coins can't be handed out instead", [r.handOutIx(payer, tiny[0].publicKey)], [payer], CODE.account);
   let off = 0; const order = [...r.buyers].sort((x, y) => (x[1] < y[1] ? 1 : -1));                 // biggest first, tiny ones last
   for (const [k, sol] of order) { const b = new PublicKey(k), was = lamports(b); await send([r.refundIx(b)]); if (lamports(b) - was !== sol) off++; }
   check("everyone, the team included, gets back exactly what they put in", off === 0 && lamports(r.vault) === reserve, `${order.length} wallets, ${Number(r.total) / SOL} SOL`);

@@ -129,6 +129,7 @@ impl<'a> Check<'a> {
     }
 
     /// The day in progress. Every earlier day is final.
+    pub fn opens(&self) -> u64 { get(self.0, OPENS) }
     pub fn today(&self) -> u64 { get(self.0, TODAY) }
     pub fn pending(&self) -> u64 { get(self.0, PENDING) }
     pub fn owed_team(&self) -> u64 { get(self.0, TEAM) }
@@ -262,6 +263,8 @@ impl<'a> Check<'a> {
 
     /// Takes what the team is owed, to be paid out now.
     pub fn take_team(&mut self) -> u64 { let x = self.owed_team(); set(self.0, TEAM, 0); x }
+    /// Takes what holders are owed, to be moved to the holder vault now.
+    pub fn take_holders(&mut self) -> u64 { let x = self.owed_holders(); set(self.0, HOLDERS, 0); x }
     /// Takes what the platform is owed, to be paid out now.
     pub fn take_platform(&mut self) -> u64 { let x = self.owed_platform(); set(self.0, PLATFORM, 0); x }
 }
