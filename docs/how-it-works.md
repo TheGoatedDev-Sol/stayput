@@ -103,14 +103,22 @@ Dumping its whole bag right at launch returns about $14,300, a loss of about $5,
 | Term | Team chooses | Minimum |
 |---|---|---|
 | Lock length | Any number of days | 30 days |
-| Release period after the lock | Any number of good days | 50 good days (at most 2% of the bag a day)† |
+| Release period after the lock | Any number of good days | 140 good days (at most 5% of the bag a week)† |
 
 - A good day is one where the coin spends at least 12 hours at or above half its highest daily price of the
-  last 30 days†. A bad day pauses the release.
+  last 30 days†. The bag unlocks in equal parts, one for each good day. A bad day unlocks nothing.
+- If the team misses a weekly [check-in](#5-check-ins), nothing unlocks until it posts again.
+- Days that unlock nothing aren't lost. They push the end of the release back.
 - Terms can't be shortened once the opening starts.
 - The team never loses the tokens it paid for. Only fees can be forfeited.
 
-On the shortest terms, a team is fully unlocked on day 80 at the earliest.
+On the shortest terms, a team is fully unlocked on day 170 at the earliest.
+
+**Example:** a team with the biggest bag, 20% of supply, can unlock at most 1% of supply a week. Selling all of that at once,
+starting from the opening price with no other trades, moves the price down about 4%.
+
+**Why no milestones that unlock faster?** A team can fake price and volume. Someone would have to judge goals like "the app
+shipped", and everyone would have to trust them.
 
 ## 3. Trading fee
 
@@ -143,8 +151,12 @@ everything. In the backtest that rule paid teams 76% of the locked fees on coins
 
 ## 5. Check-ins
 
-The team's public wallet signs a short update every week, shown on the coin page. Missing two in a row sends all unpaid fees to holders.
-Posting never releases money by itself, so junk updates gain nothing.
+The team's public wallet signs a short update every week, shown on the coin page.
+
+- **One missed:** the team's bag stops unlocking until it posts again.
+- **Two missed in a row:** all unpaid fees go to holders.
+
+Posting never releases money or coins by itself. The price still has to hold up, so junk updates gain nothing.
 
 ## 6. Holder payouts
 

@@ -15,7 +15,8 @@ while the coin holds up. If the coin collapses or the team goes silent, the lock
    All the SOL people spend goes into the trading pool and stays there. The team never receives it.
 2. **The team can buy, but it's public and locked.** Teams can buy anywhere from 0% to 20% of supply,
    in the same opening at the same price. They choose the lock length, at least 30 days. After that it
-   releases slowly, at most 2% of the bag per good day.
+   releases slowly, at most 5% of the bag a week, and only while the price holds up and the team keeps
+   posting updates.
 3. **Fees are held back.** Half of the team's fees are checked after 24 hours, half after 7 days.
    They are paid if the coin spent at least 12 hours of the day at or above half the price at which
    those fees were earned.

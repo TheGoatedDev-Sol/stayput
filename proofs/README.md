@@ -44,7 +44,9 @@ lake build
 | Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
-| Release is slow (at most 2% of the bag per good day), pauses on bad days, and does finish | `TeamLock.lean` | `release_is_slow`, `bad_day_pauses`, `fully_unlocks` |
+| Any seven days unlock at most 5% of the bag, which is at most 1% of supply | `TeamLock.lean` | `at_most_5_percent_a_week`, `at_most_1_percent_of_supply_a_week` |
+| Bad days and missed check-ins unlock nothing, however long they last | `TeamLock.lean` | `bad_day_pauses`, `missed_check_in_pauses`, `nothing_unlocks_while_paused` |
+| The whole bag does unlock in the end, but never before day 170 | `TeamLock.lean` | `fully_unlocks`, `not_fully_unlocked_before_day_170` |
 
 `bash second-check.sh` has two other programs check the same theorems. One of them, nanoda, was written separately from
 Lean.

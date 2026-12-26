@@ -33,6 +33,12 @@ open Launchpad
 #print axioms always_locked_30_days
 #print axioms release_is_slow
 #print axioms fully_unlocks
+#print axioms at_most_5_percent_a_week
+#print axioms at_most_1_percent_of_supply_a_week
+#print axioms missed_check_in_pauses
+#print axioms nothing_unlocks_while_paused
+#print axioms good_day_counts
+#print axioms not_fully_unlocked_before_day_170
 #print axioms dump_at_launch_loses
 #print axioms one_honest_reading_is_enough
 #print axioms spikes_count_nothing
@@ -63,9 +69,9 @@ open Launchpad
 #eval let f := fee 200000; let r := received f; (f, meteoraCut f, platformCut r, dailyHalf r, heldHalf r)
 -- $50,000 opening, half the supply in the pool: dumping a 20% bag that cost $20,000
 #eval dumpProceeds 50000 50 20
--- bag of 1,000,000 locked 30 days, released over 50 good days: after 0, 1, 25, 50 and 80 good days
-#eval let t : LockTerms := ⟨10000000, 1000000, 30, 50, by omega, by omega, by omega⟩
-  [0, 1, 25, 50, 80].map (unlocked t)
+-- bag of 1,000,000 locked 30 days, released over 140 good days: after 0, 1, 7, 70, 140 and 200 good days
+#eval let t : LockTerms := ⟨10000000, 1000000, 30, 140, by omega, by omega, by omega⟩
+  [0, 1, 7, 70, 140, 200].map (unlocked t)
 #print axioms Launchpad.HolderVault.run_sound
 #print axioms Launchpad.HolderVault.coins_all_there
 #print axioms Launchpad.HolderVault.put_in_is_credited
