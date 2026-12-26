@@ -1,6 +1,6 @@
 # Meteora tests
 
-All three tests run Meteora's real program in [LiteSVM](https://www.litesvm.com/), a local Solana engine. No real money.
+All four tests run Meteora's real program in [LiteSVM](https://www.litesvm.com/), a local Solana engine. No real money.
 
 ## 1. Can our program own a Meteora position?
 
@@ -89,10 +89,39 @@ tests caught them all. A separate review by an AI model broke two earlier versio
 an honest team its fees, and one dip could protect a dishonest team's. Both attacks are now tests, and its
 third pass found no more bugs in the code. This isn't a substitute for an outside audit.
 
+## 4. Do holders get paid, and can anyone cheat the vault?
+
+**Holders get paid, and no attack we tried worked.** [`holders.mjs`](holders.mjs) follows real fees from trading, through a
+crash and the price check, to holders' wallets. A separate, simpler ledger works out what each person should get. The logic
+is in [`crates/holder-vault`](../../crates/holder-vault/README.md).
+
+| Holder | Result |
+|---|---|
+| Kept everything | Paid by coins × time, within 2 lamports of the ledger |
+| Sold half | Keeps earning on the other half |
+| Sold everything before the payout, or bought in after the crash | Nothing |
+| Put coins in later | Nothing for 21 days, then their full time counts |
+| 700 random moves by 8 wallets | Every payment matches the ledger, and everyone can leave with all their coins |
+
+| Attempt | Result |
+|---|---|
+| Take someone else's coins, or more than your own | Rejected |
+| Forged deposits, or another coin's deposit, vault or price check | Rejected |
+| Deposit someone else's coins, or join as the team | Rejected |
+| Redirect a payment, claim twice, or get opening coins twice | Rejected, or pays nothing more |
+| Send coins or SOL straight to the vault's accounts | Ignored |
+| Put coins in a second before fees are shared | Earns nothing |
+| Claim for someone else over and over | Costs them nothing |
+| Be the last one left, with under 1% of the supply | Fees keep waiting |
+| **Break Meteora, the price check and the clock at once** | **Everyone still gets every coin out, and the SOL already shared** |
+
+We planted 27 security holes in the vault part of the program, one at a time, and the tests caught them all. The first
+round missed one, a deposit sent to a friend's account instead of the vault. The program already blocked it, but no test
+checked, so we added one.
+
 ## What these don't show
 
-- **Not covered:** refunds when a team's minimum isn't met, releasing team coins and paying holders. Holders' part of the fees only adds up in the
-  program for now.
+- **Not covered:** refunds when a team's minimum isn't met, releasing team coins, and weekly check-ins.
 - A launch with no buyers can't create a pool.
 - Meteora can upgrade its program, so these have to be rerun against the live version.
 - LiteSVM is not mainnet, and its settings can differ slightly.
@@ -111,5 +140,5 @@ npm ci --ignore-scripts
 npm test
 ```
 
-Last run on 24 December 2026. SHA-256 of the Meteora program file used:
+Last run on 26 December 2026. SHA-256 of the Meteora program file used:
 `d4fc8fcaab6d71d1515be7350324d5b767ccc3a68d16fd272809503b79e3c72f`. The file isn't included here.

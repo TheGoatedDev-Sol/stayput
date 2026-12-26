@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node launch.mjs && node pricecheck.mjs"
+    "test": "node test.mjs && node launch.mjs && node pricecheck.mjs && node holders.mjs"
   },
   "dependencies": {
     "@meteora-ag/cp-amm-sdk": "^1.6.0",
