@@ -113,11 +113,16 @@ is in [`crates/holder-vault`](../../crates/holder-vault/README.md).
 | Put coins in a second before fees are shared | Earns nothing |
 | Claim for someone else over and over | Costs them nothing |
 | Be the last one left, with under 1% of the supply | Fees keep waiting |
+| Set up someone's deposit so its storage can't be refunded, to block their last payout | Rejected, and a failed refund no longer blocks a payout |
 | **Break Meteora, the price check and the clock at once** | **Everyone still gets every coin out, and the SOL already shared** |
 
-We planted 27 security holes in the vault part of the program, one at a time, and the tests caught them all. The first
+We planted 30 security holes in the vault part of the program, one at a time, and the tests caught them all. The first
 round missed one, a deposit sent to a friend's account instead of the vault. The program already blocked it, but no test
 checked, so we added one.
+
+A separate security review by an AI model found one real bug: for about 0.002 SOL, a stranger could make a holder's last
+payout fail forever. No coins were at risk and nothing could be stolen. It is fixed and is now a test. This isn't a
+substitute for an outside audit.
 
 ## What these don't show
 

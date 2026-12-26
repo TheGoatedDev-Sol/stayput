@@ -1,7 +1,7 @@
 // The holder vault: do honest holders get exactly what they should, and can anyone cheat or get stuck?
 // `node holders.mjs` runs everything, `node holders.mjs cheats` runs one part.
 import fs from "node:fs";
-import { PublicKey, SystemProgram } from "@solana/web3.js";
+import { PublicKey, SYSVAR_RENT_PUBKEY, SystemProgram } from "@solana/web3.js";
 import { LiteSVM } from "litesvm";
 import * as spl from "@solana/spl-token";
 import { DAMM, SOL, TOKEN, WSOL, addr, check, env, finish, fund, now, payer, rejected, send, setTime, thief, why } from "./engine.mjs";
@@ -23,12 +23,12 @@ class Ledger {
   }
 }
 /** A launched coin with the holder vault open. `named` wallets buy 2 SOL each. */
-async function coin(named = 3, total = 60n, team = 0) {
+async function coin(named = 3, total = 60n, team = 0, later = 0) {   // `later`: this many buyers don't get their seat yet
   const l = new Launch(person(200)); await l.open(); l.people = [];
   for (let i = 0; i < named; i++) { const p = person(50); await l.buy(p, 2 * SOL); l.people.push(p); }
   await fill(l, total * BigInt(SOL)); if (team) await l.buy(l.team, team);
-  setTime(now() + HOURS_48); await l.launch(payer); await handOutAll(l); l.opens = l.held().opens;
-  l.ledger = new Ledger(l); for (const [, who] of l.keys) if (who !== l.team) l.ledger.add(who, 0, l.seat(who.publicKey).coins, 0, true);
+  setTime(now() + HOURS_48); await l.launch(payer); await handOutAll(l, l.people.slice(0, later)); l.opens = l.held().opens;
+  l.ledger = new Ledger(l); for (const [, who] of l.keys) if (who !== l.team && l.seat(who.publicKey)) l.ledger.add(who, 0, l.seat(who.publicKey).coins, 0, true);
   // Rounding leaves a few units that belong to nobody. They stay in the vault and count like an opening buyer's.
   l.ledger.add(null, 0, l.held().unseated, 0, true);
   return l;
@@ -168,6 +168,25 @@ const parts = {
     check("but everyone still gets every coin out", !bad && l.held().coins === l.held().unseated && await balance(l.heldCoins) === l.held().coins, `${order.length} wallets, ${l.held().coins} units left that belong to nobody`);
     for (const s of order) await claim(l, s); check("and all the SOL they had earned", order.every(s => right(s)), sol(l.held().paid));
     const r = await send([l.shareIx()]).catch(why); check("control: sharing was really broken", typeof r === "string");
+    env.svm.addProgram(addr(DAMM), fs.readFileSync("local/cp_amm.so")); setTime(Math.floor(Date.now() / 1000));
+  },
+  /** Storage deposits go back to whoever paid them. Nobody can use that to block someone's last payout. */
+  async deposits() {
+    const l = await coin(3, 60n, 0, 2), [ann, bob] = l.people, seat = l.seatKey(ann.publicKey), rent = env.svm.minimumBalanceForRentExemption(160n);
+    const prefund = SystemProgram.transfer({ fromPubkey: thief.publicKey, toPubkey: seat, lamports: rent }), missing = /missing required signature/i;
+    await rejected("a stranger can't hand out coins with a system account as the payer", [prefund, l.handOutIx(thief, ann.publicKey, { caller: [SYSVAR_RENT_PUBKEY] })], [thief], missing);
+    await rejected("or with the deposit itself as the payer", [prefund, l.handOutIx(thief, ann.publicKey, { caller: [seat, "w"] })], [thief], missing);
+    await rejected("or with someone who didn't sign", [prefund, l.handOutIx(thief, ann.publicKey, { caller: [bob.publicKey, "w"] })], [thief], missing);
+    await send([prefund, l.handOutIx(thief, ann.publicKey)], [thief]); await send([l.handOutIx(payer, bob.publicKey)]);
+    at(l, 5); await share(l, 5 * SOL);
+    // Even if a deposit somehow can't be returned, the payout must go through. Written straight into the local copy.
+    const paidBy = who => { const k = l.seatKey(who), a = env.svm.getAccount(addr(k)); return p => { const d = Buffer.from(env.svm.getAccount(addr(k)).data); d.set(p.toBuffer(), 96); env.svm.setAccount({ ...a, data: d }); }; };
+    const cat = l.people[2], got = who => balance(ata(WSOL, who.publicKey)), all = [ann, bob, cat];
+    paidBy(ann.publicKey)(SYSVAR_RENT_PUBKEY); paidBy(cat.publicKey)(DAMM);
+    for (const who of all) { const w = ata(l.mint, who.publicKey); await send([spl.createAssociatedTokenAccountIdempotentInstruction(who.publicKey, w, who.publicKey, l.mint), l.takeOutIx(who.publicKey, 0, l.seat(who.publicKey).coins)], [who]); await send([l.claimIx(payer, who.publicKey, 0)]); }
+    const x = await got(ann); check("a deposit that can't be returned doesn't block the payout", x > 0n && x === await got(bob) && x === await got(cat) && exists(seat) && exists(l.seatKey(cat.publicKey)), sol(x) + " each");
+    check("control: a normal one is returned and closed", !exists(l.seatKey(bob.publicKey)));
+    paidBy(ann.publicKey)(thief.publicKey); await send([l.claimIx(payer, ann.publicKey, 0)]); check("and it can be closed later, paying nothing more", !exists(seat) && await got(ann) === x);
   },
   /** Hundreds of random moves by a dozen wallets, against the ledger. */
   async random() {

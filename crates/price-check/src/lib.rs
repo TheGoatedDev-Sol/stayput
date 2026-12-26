@@ -128,8 +128,9 @@ impl<'a> Check<'a> {
         Ok(Self(b))
     }
 
-    /// The day in progress. Every earlier day is final.
+    /// When trading opens.
     pub fn opens(&self) -> u64 { get(self.0, OPENS) }
+    /// The day in progress. Every earlier day is final.
     pub fn today(&self) -> u64 { get(self.0, TODAY) }
     pub fn pending(&self) -> u64 { get(self.0, PENDING) }
     pub fn owed_team(&self) -> u64 { get(self.0, TEAM) }

@@ -287,6 +287,8 @@ fn with_seat<T>(holders: &AccountInfo, seat: &AccountInfo, f: impl FnOnce(&mut V
 /// It makes no difference when. Accounts: caller, launch, receipt, buyer, holders, seat, system.
 fn hand_out(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     let [caller, l, receipt, buyer, holders, seat, ..] = a else { return Err(ProgramError::NotEnoughAccountKeys) };
+    // The caller is remembered as the one to refund. Without this, a stranger could name an account that can't be refunded.
+    if !caller.is_signer { return Err(ProgramError::MissingRequiredSignature); }
     holders_of(id, l, holders)?;
     let key = Pubkey::find_program_address(&[b"buy", l.key.as_ref(), buyer.key.as_ref()], id).0;
     need(*receipt.key == key && receipt.owner == id && !is_team(l, buyer.key)?, WRONG_ACCOUNT)?;
@@ -371,8 +373,10 @@ fn claim(id: &Pubkey, a: &[AccountInfo]) -> ProgramResult {
     if empty { close(seat, payer)?; }
     Ok(())
 }
-/// Closes an account of ours and returns its storage deposit.
+/// Closes an empty account of ours and returns its storage deposit. If the deposit can't be returned, the account stays open
+/// instead, so this can never block a payment or a decision.
 fn close(x: &AccountInfo, payer: &AccountInfo) -> ProgramResult {
+    if !payer.is_writable || payer.executable || payer.key == x.key { return Ok(()); }
     let rent = x.lamports();
     **payer.try_borrow_mut_lamports()? = payer.lamports().checked_add(rent).ok_or(ProgramError::ArithmeticOverflow)?;
     **x.try_borrow_mut_lamports()? = 0;

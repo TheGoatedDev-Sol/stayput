@@ -50,7 +50,7 @@ export class Launch {
   }
   /** Seat 0 is the opening buyer's. `n` is any other number for later deposits. */
   seatKey(owner, n = 0) { return pda("seat", this.key, owner, u64(n)); }
-  handOutIx(caller, buyer, o = {}) { return ix(3, [[caller.publicKey, "sw"], [this.key], [o.receipt ?? pda("buy", this.key, buyer), "w"], [buyer], [o.holders ?? this.holders, "w"], [o.seat ?? this.seatKey(buyer), "w"], [SYS]]); }
+  handOutIx(caller, buyer, o = {}) { return ix(3, [o.caller ?? [caller.publicKey, "sw"], [this.key], [o.receipt ?? pda("buy", this.key, buyer), "w"], [buyer], [o.holders ?? this.holders, "w"], [o.seat ?? this.seatKey(buyer), "w"], [SYS]]); }
   putInIx(owner, n, amount, o = {}) {
     return ix(10, [[owner.publicKey, "sw"], [this.key], [o.holders ?? this.holders, "w"], [o.seat ?? this.seatKey(owner.publicKey, n), "w"], [o.from ?? ata(this.mint, owner.publicKey), "w"], [o.coins ?? this.heldCoins, "w"], [TOKEN], [SYS]], u64(n), u64(amount));
   }
@@ -128,12 +128,12 @@ export async function inspect(l, gift = 0n) {   // `gift`: SOL a stranger sent s
   return bad;
 }
 /** Opens the holder vault and gives every buyer their seat. Returns what they got and how many got the wrong amount. */
-export async function handOutAll(l) {
+export async function handOutAll(l, except = []) {
   await send([l.openHoldersIx(payer)]);
   const share = sol => HALF * sol / l.total, team = l.buyers.get(l.team.publicKey.toBase58()) ?? 0n;
   let sum = await balance(ata(l.mint, l.lock)), wrong = sum === share(team) ? 0 : 1;
   for (const [k, sol] of l.buyers) {
-    const b = new PublicKey(k); if (b.equals(l.team.publicKey)) continue;
+    const b = new PublicKey(k); if (b.equals(l.team.publicKey) || except.some(p => p.publicKey.equals(b))) continue;
     await send([l.handOutIx(payer, b)]); const got = l.seat(b); sum += got.coins; if (got.coins !== share(sol) || !got.counts || got.since) wrong++;
   }
   return { sum, wrong };
