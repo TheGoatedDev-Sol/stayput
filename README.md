@@ -46,6 +46,7 @@ still profit from dumping, and payouts soften a loss rather than cover it. See [
 |---|---|
 | [How it works](docs/how-it-works.md) | The full rules, step by step |
 | [Price check](docs/price-check.md) | How the daily check runs and how it resists manipulation |
+| [Holder vault](docs/holder-vault.md) | How holders earn the fees a team loses |
 | [Trading pool](docs/pool.md) | Meteora or our own pool, and what each allows |
 | [Keeping the money safe](docs/verification.md) | What gets locked, proven, tested and audited |
 | [Economics](docs/economics.md) | Who earns what, with worked numbers |

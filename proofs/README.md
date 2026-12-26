@@ -34,10 +34,20 @@ lake build
 | Price bands are never stricter than 50% or looser than about 46% | `Recorder.lean` | `half_price_always_passes`, `passing_price_is_above_46_percent`, `cut_points_are_exact` |
 | Every fee is decided within 13 checks, and later days never change the decision (for the 1,024 days the program remembers) | `Recorder.lean` | `thirteen_days_always_decide`, `decision_is_final` |
 | Every lamport collected is pending, or owed to the team, holders or platform | `Recorder.lean` | `no_lamport_lost_or_created` |
+| The holder vault always has every coin that was put in, and an owner can take out any amount at any time | `HolderVault.lean` | `coins_all_there`, `can_always_take_out` |
+| Nobody else's move can change a holder's coins or what was worked out for them | `HolderVault.lean` | `others_cannot_touch_it` |
+| The holder vault never owes more SOL than it has, a claim is always covered, and claiming twice pays once | `HolderVault.lean` | `never_owes_more_than_it_has`, `claims_are_always_covered`, `claiming_twice_pays_once` |
+| Each share is exactly coins × seconds out of everyone's, to within 4 lamports | `HolderVault.lean` | `sharing_adds`, `share_is_exact`, `century_of_dust` |
+| Moving coins never loses SOL already earned (under 1 lamport of rounding) | `HolderVault.lean` | `moving_coins_keeps_earnings` |
+| Coins put in at the last moment earn nothing, and moving coins between wallets starts them from zero | `HolderVault.lean` | `new_coins_add_no_weight`, `taking_out_loses_weight` |
+| The running totals can't overflow for 136 years | `HolderVault.lean` | `totals_fit` |
 | Dumping a bag right at launch always loses money | `Opening.lean` | `dump_at_launch_loses` |
 | If the team received the opening SOL, its own bag would be free | `Opening.lean` | `paying_team_makes_its_bag_free` |
 | Team bag: whatever terms a team picks, nothing unlocks in the first 30 days | `TeamLock.lean` | `always_locked_30_days`, `locked_until_chosen_day` |
 | Release is slow (at most 2% of the bag per good day), pauses on bad days, and does finish | `TeamLock.lean` | `release_is_slow`, `bad_day_pauses`, `fully_unlocks` |
+
+`bash second-check.sh` has two other programs check the same theorems. One of them, nanoda, was written separately from
+Lean.
 
 ## What this does not prove
 

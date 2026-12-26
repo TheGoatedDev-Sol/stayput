@@ -6,6 +6,7 @@ import Launchpad.Opening
 import Launchpad.Window
 import Launchpad.Refund
 import Launchpad.Recorder
+import Launchpad.HolderVault
 import Launchpad.PriceCheck
 import Launchpad.Limits
 /-! Prints what each main theorem rests on, plus worked numbers from the design. -/
@@ -65,3 +66,20 @@ open Launchpad
 -- bag of 1,000,000 locked 30 days, released over 50 good days: after 0, 1, 25, 50 and 80 good days
 #eval let t : LockTerms := ⟨10000000, 1000000, 30, 50, by omega, by omega, by omega⟩
   [0, 1, 25, 50, 80].map (unlocked t)
+#print axioms Launchpad.HolderVault.run_sound
+#print axioms Launchpad.HolderVault.coins_all_there
+#print axioms Launchpad.HolderVault.can_always_take_out
+#print axioms Launchpad.HolderVault.others_cannot_touch_it
+#print axioms Launchpad.HolderVault.never_owes_more_than_it_has
+#print axioms Launchpad.HolderVault.claims_are_always_covered
+#print axioms Launchpad.HolderVault.claim_pays_exactly
+#print axioms Launchpad.HolderVault.claiming_twice_pays_once
+#print axioms Launchpad.HolderVault.moving_coins_keeps_earnings
+#print axioms Launchpad.HolderVault.sol_only_from_fees
+#print axioms Launchpad.HolderVault.sharing_adds
+#print axioms Launchpad.HolderVault.share_is_exact
+#print axioms Launchpad.HolderVault.century_of_dust
+#print axioms Launchpad.HolderVault.new_coins_add_no_weight
+#print axioms Launchpad.HolderVault.taking_out_loses_weight
+#print axioms Launchpad.HolderVault.splitting_changes_nothing
+#print axioms Launchpad.HolderVault.totals_fit
